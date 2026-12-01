@@ -55,7 +55,7 @@ class AutorizacionServiciosTest {
         verifyNoInteractions(cliente);
     }
     @Test void obtieneIdentidad() {
-        var usuario = new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL");
+        var usuario = new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL",false);
         when(cliente.obtenerIdentidad(BASIC)).thenReturn(usuario);
         assertSame(usuario, lectura.obtenerIdentidad(BASIC));
     }
@@ -79,25 +79,25 @@ class AutorizacionServiciosTest {
             () -> lectura.obtenerIdentidad(BASIC)).getStatusCode());
     }
     @Test void identidadSinRolProduce502() {
-        when(cliente.obtenerIdentidad(BASIC)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,null));
+        when(cliente.obtenerIdentidad(BASIC)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,null,false));
         assertEquals(HttpStatus.BAD_GATEWAY,assertThrows(ResponseStatusException.class,
             () -> lectura.obtenerIdentidad(BASIC)).getStatusCode());
     }
     @Test void propietarioPuedeLeer() {
-        var identidad = new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL");
+        var identidad = new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL",false);
         assertDoesNotThrow(() -> lectura.exigirPropietarioOAdministrador(identidad,7L));
     }
     @Test void administradorPuedeLeerCualquierUsuario() {
-        var identidad = new UsuariosClient.IdentidadAutenticada(5L,"ADMINISTRADOR");
+        var identidad = new UsuariosClient.IdentidadAutenticada(5L,"ADMINISTRADOR",false);
         assertDoesNotThrow(() -> lectura.exigirPropietarioOAdministrador(identidad,7L));
     }
     @Test void otroUsuarioNoPuedeLeer() {
-        var identidad = new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL");
+        var identidad = new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL",false);
         assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,
             () -> lectura.exigirPropietarioOAdministrador(identidad,8L)).getStatusCode());
     }
     @Test void identificadorNuloNoPermiteLeer() {
-        var identidad = new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL");
+        var identidad = new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL",false);
         assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,
             () -> lectura.exigirPropietarioOAdministrador(identidad,null)).getStatusCode());
     }
@@ -120,4 +120,31 @@ class AutorizacionServiciosTest {
         assertEquals(HttpStatus.UNAUTHORIZED,assertThrows(ResponseStatusException.class,
             () -> service.verificar(null)).getStatusCode());
     }
+
+@Test
+void agenteConContrasenaTemporalNoPuedeConsultarCompromisos() {
+    when(cliente.obtenerIdentidad(BASIC)).thenReturn(
+        new UsuariosClient.IdentidadAutenticada(7L, "AGENTE", true)
+    );
+
+    assertEquals(
+        HttpStatus.FORBIDDEN,
+        assertThrows(
+            ResponseStatusException.class,
+            () -> lectura.obtenerIdentidad(BASIC)
+        ).getStatusCode()
+    );
+}
+
+@Test
+void agenteConContrasenaDefinitivaPuedeConsultarSuIdentidad() {
+    var identidad = new UsuariosClient.IdentidadAutenticada(
+        7L, "AGENTE", false
+    );
+
+    when(cliente.obtenerIdentidad(BASIC)).thenReturn(identidad);
+
+    assertSame(identidad, lectura.obtenerIdentidad(BASIC));
+}
+
 }

@@ -22,6 +22,9 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import cl.pagoflex.usuarios.dto.ActivarContrasenaRequest;
+import org.springframework.security.core.Authentication;
+
 
 @Tag(name = "Usuarios y autenticación", description = "Registro, autenticación y administración de cuentas de PagoFlex.")
 @SecurityScheme(name = "basicAuth", type = SecuritySchemeType.HTTP, scheme = "basic")
@@ -141,6 +144,32 @@ public class UsuarioController {
 
         return ResponseEntity.noContent().build();
     }
+
+
+@Operation(
+        summary = "Activar contraseña definitiva de agente",
+        description = "Permite establecer una contraseña definitiva durante el primer acceso.",
+        security = @SecurityRequirement(name = "basicAuth")
+)
+@ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Contraseña activada"),
+        @ApiResponse(responseCode = "400", description = "Contraseña inválida"),
+        @ApiResponse(responseCode = "401", description = "Autenticación requerida"),
+        @ApiResponse(responseCode = "403", description = "Operación no permitida")
+})
+@PutMapping("/activar-contrasena")
+public ResponseEntity<Void> activarContrasena(
+        Authentication authentication,
+        @Valid @RequestBody ActivarContrasenaRequest request
+) {
+    usuarioService.activarContrasena(
+            authentication.getName(),
+            request.contrasenaNueva()
+    );
+
+    return ResponseEntity.noContent().build();
+}
+
 
 
     @Operation(summary = "Cambiar contraseña",

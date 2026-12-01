@@ -163,4 +163,70 @@ class UsuarioServiceTest {
         assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
         verify(repositorio, never()).save(any());
     }
+
+
+@Test
+void agentePendientePuedeActivarContrasena() {
+    Usuario agente = usuarioActivo();
+    agente.setRol(new Rol(2L, "AGENTE"));
+    agente.setRequiereCambioContrasena(true);
+
+    when(repositorio.findByCorreoIgnoreCase("ana@example.com"))
+            .thenReturn(Optional.of(agente));
+    when(encoder.encode("NuevaClave123!"))
+            .thenReturn("hash-definitivo");
+
+    servicio.activarContrasena(
+            "ana@example.com",
+            "NuevaClave123!"
+    );
+
+    assertEquals("hash-definitivo", agente.getContrasenaHash());
+    assertFalse(agente.getRequiereCambioContrasena());
+    verify(repositorio).save(agente);
+}
+
+@Test
+void usuarioNormalNoPuedeActivarContrasena() {
+    Usuario usuario = usuarioActivo();
+
+    when(repositorio.findByCorreoIgnoreCase("ana@example.com"))
+            .thenReturn(Optional.of(usuario));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.activarContrasena(
+                    "ana@example.com",
+                    "NuevaClave123!"
+            )
+    );
+
+    assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+    verify(repositorio, never()).save(any());
+}
+
+@Test
+void agenteNoPuedeReutilizarContrasenaTemporal() {
+    Usuario agente = usuarioActivo();
+    agente.setRol(new Rol(2L, "AGENTE"));
+    agente.setRequiereCambioContrasena(true);
+
+    when(repositorio.findByCorreoIgnoreCase("ana@example.com"))
+            .thenReturn(Optional.of(agente));
+    when(encoder.matches("NuevaClave123!", "hash"))
+            .thenReturn(true);
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.activarContrasena(
+                    "ana@example.com",
+                    "NuevaClave123!"
+            )
+    );
+
+    assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+    assertTrue(agente.getRequiereCambioContrasena());
+    verify(repositorio, never()).save(any());
+}
+
 }

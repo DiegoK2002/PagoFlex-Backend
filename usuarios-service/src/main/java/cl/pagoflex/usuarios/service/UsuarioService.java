@@ -273,8 +273,11 @@ public void cambiarContrasena(
             request.contrasenaNueva()
     );
 
-    usuario.setContrasenaHash(nuevoHash);
-    usuarioRepository.save(usuario);
+    
+        usuario.setContrasenaHash(nuevoHash);
+        usuario.setRequiereCambioContrasena(false);
+        usuarioRepository.save(usuario);
+
 }
 
 
@@ -330,7 +333,63 @@ public void recuperarContrasena(
 
 
 
+    
+@Transactional
+public void activarContrasena(
+        String correoAutenticado,
+        String contrasenaNueva
+) {
+    Usuario usuario = usuarioRepository
+            .findByCorreoIgnoreCase(correoAutenticado)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Usuario no encontrado"
+            ));
 
+    if (!Boolean.TRUE.equals(usuario.getActivo())) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "La cuenta esta desactivada"
+        );
+    }
+
+    if (!"AGENTE".equals(usuario.getRol().getNombreRol())
+            || !Boolean.TRUE.equals(usuario.getRequiereCambioContrasena())) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "La cuenta no requiere activacion de contrasena"
+        );
+    }
+
+    if (contrasenaNueva == null
+            || contrasenaNueva.isBlank()
+            || contrasenaNueva.length() < 8
+            || contrasenaNueva.getBytes(StandardCharsets.UTF_8).length > 72) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La nueva contrasena no cumple los requisitos"
+        );
+    }
+
+    if (passwordEncoder.matches(
+            contrasenaNueva,
+            usuario.getContrasenaHash()
+    )) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La nueva contrasena debe ser diferente de la temporal"
+        );
+    }
+
+    usuario.setContrasenaHash(
+            passwordEncoder.encode(contrasenaNueva)
+    );
+
+    usuario.setRequiereCambioContrasena(false);
+
+    usuarioRepository.save(usuario);
+}
+    
 
 
     private UsuarioResponse convertirRespuesta(
@@ -346,7 +405,8 @@ public void recuperarContrasena(
                 usuario.getComuna(),
                 usuario.getRol().getNombreRol(),
                 usuario.getFotoArchivoId(),
-                usuario.getActivo()
+                usuario.getActivo(),
+                usuario.getRequiereCambioContrasena()
         );
     }
 }

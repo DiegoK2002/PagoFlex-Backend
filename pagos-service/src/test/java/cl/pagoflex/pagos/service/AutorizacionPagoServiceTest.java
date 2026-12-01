@@ -28,20 +28,20 @@ class AutorizacionPagoServiceTest {
         verifyNoInteractions(cliente);
     }
     @Test void propietarioAutenticadoEsAdmitido() {
-        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL"));
+        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL",false));
         assertDoesNotThrow(() -> service.exigirPropietarioOAdministrador(HEADER,7L));
     }
     @Test void administradorEsAdmitido() {
-        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(5L,"ADMINISTRADOR"));
+        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(5L,"ADMINISTRADOR",false));
         assertDoesNotThrow(() -> service.exigirPropietarioOAdministrador(HEADER,null));
     }
     @Test void otroUsuarioDa403() {
-        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL"));
+        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL",false));
         assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,
             () -> service.exigirPropietarioOAdministrador(HEADER,8L)).getStatusCode());
     }
     @Test void usuarioNoPuedeConsultarListadoGeneral() {
-        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL"));
+        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,"USUARIO_FINAL",false));
         assertEquals(HttpStatus.FORBIDDEN,assertThrows(ResponseStatusException.class,
             () -> service.exigirPropietarioOAdministrador(HEADER,null)).getStatusCode());
     }
@@ -50,7 +50,7 @@ class AutorizacionPagoServiceTest {
             () -> service.exigirPropietarioOAdministrador(HEADER,7L)).getStatusCode());
     }
     @Test void identidadSinRolDa502() {
-        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,null));
+        when(cliente.obtenerIdentidad(HEADER)).thenReturn(new UsuariosClient.IdentidadAutenticada(7L,null,false));
         assertEquals(HttpStatus.BAD_GATEWAY,assertThrows(ResponseStatusException.class,
             () -> service.exigirPropietarioOAdministrador(HEADER,7L)).getStatusCode());
     }
@@ -70,4 +70,31 @@ class AutorizacionPagoServiceTest {
         assertEquals(esperado,assertThrows(ResponseStatusException.class,
             () -> service.exigirPropietarioOAdministrador(HEADER,7L)).getStatusCode());
     }
+
+@Test
+void agenteConContrasenaTemporalDa403() {
+    when(cliente.obtenerIdentidad(HEADER)).thenReturn(
+        new UsuariosClient.IdentidadAutenticada(7L, "AGENTE", true)
+    );
+
+    assertEquals(
+        HttpStatus.FORBIDDEN,
+        assertThrows(
+            ResponseStatusException.class,
+            () -> service.exigirPropietarioOAdministrador(HEADER, 7L)
+        ).getStatusCode()
+    );
+}
+
+@Test
+void agenteConContrasenaDefinitivaEsAdmitido() {
+    when(cliente.obtenerIdentidad(HEADER)).thenReturn(
+        new UsuariosClient.IdentidadAutenticada(7L, "AGENTE", false)
+    );
+
+    assertDoesNotThrow(
+        () -> service.exigirPropietarioOAdministrador(HEADER, 7L)
+    );
+}
+
 }

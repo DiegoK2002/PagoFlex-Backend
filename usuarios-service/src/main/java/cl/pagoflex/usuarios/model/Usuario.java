@@ -15,7 +15,7 @@ public class Usuario {
     @Column(name = "id_usuario")
     private Long idUsuario;
 
-    @Column(name = "rut", nullable = false, unique = true, length = 16)
+    @Column(name = "rut", nullable = true, unique = true, length = 16)
     private String rut;
 
     @Column(name = "nombres", nullable = false, length = 100)
@@ -30,7 +30,7 @@ public class Usuario {
     @Column(name = "contrasena_hash", nullable = false, length = 255)
     private String contrasenaHash;
 
-    @Column(name = "comuna", nullable = false, length = 120)
+    @Column(name = "comuna", nullable = true, length = 120)
     private String comuna;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -42,6 +42,12 @@ public class Usuario {
 
     @Column(name = "activo", nullable = false)
     private Boolean activo = true;
+
+    @Column(
+        name = "requiere_cambio_contrasena",
+        nullable = false,
+        columnDefinition = "boolean default false")
+    private Boolean requiereCambioContrasena = false;
 
     @CreationTimestamp
     @Column(name = "fecha_creacion", nullable = false, updatable = false)
@@ -132,6 +138,14 @@ public class Usuario {
 
     public void setActivo(Boolean activo) {
         this.activo = activo;
+    }
+
+    public Boolean getRequiereCambioContrasena() {
+        return requiereCambioContrasena;
+    }
+
+    public void setRequiereCambioContrasena(Boolean requiereCambioContrasena) {
+        this.requiereCambioContrasena = requiereCambioContrasena;
     }
 
     public LocalDateTime getFechaCreacion() {

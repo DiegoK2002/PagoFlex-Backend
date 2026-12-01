@@ -59,6 +59,16 @@ public class AutorizacionPagoService {
             );
         }
 
+
+        if ("AGENTE".equals(identidad.rol())
+                && identidad.requiereCambioContrasena()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Debe cambiar su contrasena temporal antes de continuar"
+            );
+        }
+
+
         if ("ADMINISTRADOR".equals(identidad.rol())) {
             return;
         }

@@ -10,7 +10,8 @@ public record UsuarioResponse(
         String comuna,
         String rol,
         String fotoArchivoId,
-        Boolean activo
+        Boolean activo,
+        Boolean requiereCambioContrasena
 
 ) {
 }

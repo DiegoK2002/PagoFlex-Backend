@@ -47,14 +47,16 @@ public class IdentidadController {
                 ));
 
         return new Identidad(
-                usuario.getIdUsuario(),
-                usuario.getRol().getNombreRol()
-        );
+        usuario.getIdUsuario(),
+        usuario.getRol().getNombreRol(),
+        Boolean.TRUE.equals(usuario.getRequiereCambioContrasena())
+);
     }
 
     public record Identidad(
-            Long idUsuario,
-            String rol
-    ) {
-    }
+        Long idUsuario,
+        String rol,
+        boolean requiereCambioContrasena
+) {
+}
 }

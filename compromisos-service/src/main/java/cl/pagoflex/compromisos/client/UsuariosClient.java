@@ -19,10 +19,11 @@ public interface UsuariosClient {
     );
 
     record IdentidadAutenticada(
-            Long idUsuario,
-            String rol
-    ) {
-    }
+        Long idUsuario,
+        String rol,
+        boolean requiereCambioContrasena
+) {
+}
     record UsuarioResumen(
             Long idUsuario,
             Boolean activo
