@@ -11,7 +11,6 @@ import cl.pagoflex.usuarios.util.RutValidator;
 import cl.pagoflex.usuarios.exception.UsuarioDuplicadoException;
 import cl.pagoflex.usuarios.dto.ActualizarUsuarioRequest;
 import cl.pagoflex.usuarios.dto.CambiarContrasenaRequest;
-import cl.pagoflex.usuarios.dto.RecuperarContrasenaRequest;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -279,59 +278,6 @@ public void cambiarContrasena(
         usuarioRepository.save(usuario);
 
 }
-
-
-@Transactional
-public void recuperarContrasena(
-        RecuperarContrasenaRequest request
-) {
-
-    String rutIngresado = RutValidator.normalizarYValidar(
-            request.rut()
-    );
-
-    String correo = request.correo()
-            .trim()
-            .toLowerCase(Locale.ROOT);
-
-    final String datosNoCoinciden = "Los datos ingresados no coinciden";
-
-    Usuario usuario = usuarioRepository
-            .findByCorreoIgnoreCase(correo)
-            .orElseThrow(() ->
-                    new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            datosNoCoinciden
-                    )
-            );
-
-    boolean rutCoincide = rutIngresado.equals(usuario.getRut());
-    boolean cuentaActiva = Boolean.TRUE.equals(usuario.getActivo());
-
-    if (!rutCoincide || !cuentaActiva) {
-        throw new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                datosNoCoinciden
-        );
-    }
-
-    String contrasenaNueva = request.contrasenaNueva();
-
-    if (contrasenaNueva.getBytes(StandardCharsets.UTF_8).length > 72) {
-        throw new IllegalArgumentException(
-                "La contraseña nueva es demasiado larga"
-        );
-    }
-
-    usuario.setContrasenaHash(
-            passwordEncoder.encode(contrasenaNueva)
-    );
-
-    usuarioRepository.save(usuario);
-}
-
-
-
 
     
 @Transactional

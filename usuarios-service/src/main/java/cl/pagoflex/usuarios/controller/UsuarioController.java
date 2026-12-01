@@ -13,9 +13,14 @@ import cl.pagoflex.usuarios.dto.LoginRequest;
 import cl.pagoflex.usuarios.dto.RegistroUsuarioRequest;
 import cl.pagoflex.usuarios.dto.UsuarioResponse;
 import cl.pagoflex.usuarios.service.UsuarioService;
+import cl.pagoflex.usuarios.service.RecuperacionContrasenaService;
 import cl.pagoflex.usuarios.dto.ActualizarUsuarioRequest;
 import cl.pagoflex.usuarios.dto.CambiarContrasenaRequest;
-import cl.pagoflex.usuarios.dto.RecuperarContrasenaRequest;
+
+import cl.pagoflex.usuarios.dto.SolicitarCodigoRecuperacionRequest;
+import cl.pagoflex.usuarios.dto.ConfirmarRecuperacionRequest;
+import org.springframework.web.server.ResponseStatusException;
+
 
 import jakarta.validation.Valid;
 
@@ -26,17 +31,25 @@ import cl.pagoflex.usuarios.dto.ActivarContrasenaRequest;
 import org.springframework.security.core.Authentication;
 
 
+
 @Tag(name = "Usuarios y autenticación", description = "Registro, autenticación y administración de cuentas de PagoFlex.")
 @SecurityScheme(name = "basicAuth", type = SecuritySchemeType.HTTP, scheme = "basic")
 @RestController
 @RequestMapping("/api/v1/usuarios")
 public class UsuarioController {
 
-    private final UsuarioService usuarioService;
+    
+private final UsuarioService usuarioService;
+private final RecuperacionContrasenaService recuperacionContrasenaService;
 
-    public UsuarioController(UsuarioService usuarioService) {
-        this.usuarioService = usuarioService;
-    }
+public UsuarioController(
+        UsuarioService usuarioService,
+        RecuperacionContrasenaService recuperacionContrasenaService
+) {
+    this.usuarioService = usuarioService;
+    this.recuperacionContrasenaService = recuperacionContrasenaService;
+}
+
 
     @Operation(summary = "Registrar usuario",
             description = "Crea una cuenta de usuario final y valida los campos enviados.")
@@ -191,22 +204,49 @@ public ResponseEntity<Void> activarContrasena(
     }
 
 
-    @Operation(summary = "Recuperar contraseña",
-            description = "Actualiza la contraseña utilizando el correo y RUT registrados.")
+    
+    @Operation(
+            summary = "Solicitar código de recuperación",
+            description = "Solicita un código de verificación utilizando el correo y RUT registrados."
+    )
     @ApiResponses({
-        @ApiResponse(responseCode = "204", description = "Contraseña restablecida"),
-        @ApiResponse(responseCode = "400", description = "Datos de recuperación inválidos"),
-        @ApiResponse(responseCode = "404", description = "Usuario no encontrado")
+            @ApiResponse(responseCode = "204", description = "Solicitud procesada"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos")
     })
-    @PutMapping("/recuperar-contrasena")
-    public ResponseEntity<Void> recuperarContrasena(
-            @Valid @RequestBody RecuperarContrasenaRequest request
+    @PostMapping("/recuperar-contrasena/solicitar-codigo")
+    public ResponseEntity<Void> solicitarCodigoRecuperacion(
+            @Valid @RequestBody SolicitarCodigoRecuperacionRequest request
     ) {
-
-        usuarioService.recuperarContrasena(request);
+        recuperacionContrasenaService.solicitarCodigo(request);
 
         return ResponseEntity.noContent().build();
     }
+
+    @Operation(
+            summary = "Confirmar recuperación de contraseña",
+            description = "Restablece la contraseña únicamente después de verificar el código de recuperación."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Contraseña restablecida"),
+            @ApiResponse(responseCode = "400", description = "Código inválido, vencido o datos incorrectos")
+    })
+    @PutMapping("/recuperar-contrasena")
+    public ResponseEntity<Void> confirmarRecuperacion(
+            @Valid @RequestBody ConfirmarRecuperacionRequest request
+    ) {
+        boolean confirmada =
+                recuperacionContrasenaService.confirmarRecuperacion(request);
+
+        if (!confirmada) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Código inválido, vencido o datos incorrectos"
+            );
+        }
+
+        return ResponseEntity.noContent().build();
+    }
+
 
 
 

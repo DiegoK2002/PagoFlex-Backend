@@ -1,3 +1,4 @@
+
 package cl.pagoflex.usuarios.service;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -23,8 +24,16 @@ public class CorreoService {
     }
 
     public void enviar(String asunto, String mensaje) {
+        enviarA(destinatario, asunto, mensaje);
+    }
 
-        if (remitente.isBlank() || destinatario.isBlank()) {
+    public void enviarA(
+            String correoDestinatario,
+            String asunto,
+            String mensaje
+    ) {
+        if (remitente == null || remitente.isBlank() ||
+                correoDestinatario == null || correoDestinatario.isBlank()) {
             throw new IllegalStateException(
                     "La configuración de correo está incompleta"
             );
@@ -33,7 +42,7 @@ public class CorreoService {
         SimpleMailMessage correo = new SimpleMailMessage();
 
         correo.setFrom(remitente);
-        correo.setTo(destinatario);
+        correo.setTo(correoDestinatario.trim());
         correo.setSubject(asunto);
         correo.setText(mensaje);
 

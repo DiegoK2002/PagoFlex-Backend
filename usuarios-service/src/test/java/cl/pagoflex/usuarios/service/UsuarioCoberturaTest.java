@@ -161,15 +161,4 @@ class UsuarioCoberturaTest {
             new CambiarContrasenaRequest("actual", "a".repeat(73))));
         verify(repo, never()).save(any());
     }
-    @Test void recuperarCorreoInexistente() {
-        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
-            () -> service.recuperarContrasena(new RecuperarContrasenaRequest(
-                "ana@example.com", "11111111-1", "nueva1234!"))).getStatusCode());
-    }
-    @Test void recuperarContrasenaDemasiadoLarga() {
-        when(repo.findByCorreoIgnoreCase("ana@example.com")).thenReturn(Optional.of(usuario()));
-        assertThrows(IllegalArgumentException.class, () -> service.recuperarContrasena(
-            new RecuperarContrasenaRequest("ana@example.com", "11111111-1", "a".repeat(73))));
-        verify(repo, never()).save(any());
-    }
 }
