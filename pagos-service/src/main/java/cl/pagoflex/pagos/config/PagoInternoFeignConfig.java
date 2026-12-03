@@ -1,3 +1,4 @@
+
 package cl.pagoflex.pagos.config;
 
 import feign.RequestInterceptor;
@@ -14,11 +15,12 @@ public class PagoInternoFeignConfig {
     ) {
         return solicitud -> {
             String ruta = solicitud.path();
+            String metodo = solicitud.method();
 
-            if ("POST".equalsIgnoreCase(solicitud.method())
-                    && ruta != null
+            if (ruta != null
                     && ruta.startsWith("/internal/compromisos/")
-                    && ruta.endsWith("/marcar-pagado")
+                    && ("GET".equalsIgnoreCase(metodo)
+                        || "POST".equalsIgnoreCase(metodo))
                     && secretoInterno.length() >= 32) {
 
                 solicitud.header(

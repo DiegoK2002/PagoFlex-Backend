@@ -1,3 +1,4 @@
+
 package cl.pagoflex.compromisos.model;
 
 import jakarta.persistence.*;
@@ -32,6 +33,9 @@ public class Compromiso {
 
     @Column(nullable = false)
     private Boolean activo = true;
+
+    @Column(name = "total_cuotas")
+    private Integer totalCuotas = 1;
 
     public Compromiso() {
     }
@@ -98,5 +102,13 @@ public class Compromiso {
 
     public void setActivo(Boolean activo) {
         this.activo = activo;
+    }
+
+    public Integer getTotalCuotas() {
+        return totalCuotas == null ? 1 : totalCuotas;
+    }
+
+    public void setTotalCuotas(Integer totalCuotas) {
+        this.totalCuotas = totalCuotas;
     }
 }

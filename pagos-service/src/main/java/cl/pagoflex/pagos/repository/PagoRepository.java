@@ -14,6 +14,13 @@ public interface PagoRepository extends JpaRepository<Pago, Long> {
             Long idCompromiso
     );
 
+
+        boolean existsByIdCompromisoAndNumeroCuotaAndActivoTrue(
+                Long idCompromiso,
+                Integer numeroCuota
+        );
+
+
     List<Pago> findByEstadoSincronizacionAndActivoTrue(
             String estadoSincronizacion
     );

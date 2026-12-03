@@ -51,6 +51,12 @@ public class PagoService {
 
         pago.setIdUsuario(datos.getIdUsuario());
         pago.setIdCompromiso(datos.getIdCompromiso());
+        pago.setNumeroCuota(
+                compromiso.totalCuotas() != null
+                        && compromiso.totalCuotas() > 1
+                        ? datos.getNumeroCuota()
+                        : null
+        );
         pago.setMonto(datos.getMonto());
         pago.setFechaPago(datos.getFechaPago());
         pago.setMetodoPago(datos.getMetodoPago().trim());
@@ -89,13 +95,65 @@ public class PagoService {
         return confirmarSincronizacion(pago);
     }
 
-    private Pago confirmarSincronizacion(Pago pago) {
+    
+private Pago confirmarSincronizacion(Pago pago) {
 
+    if (pago.getNumeroCuota() != null) {
+        CompromisosClient.CuotaResumen cuota;
+
+        try {
+            cuota = compromisosClient.confirmarPagoCuota(
+                    pago.getIdCompromiso(),
+                    pago.getNumeroCuota(),
+                    pago.getIdPago()
+            );
+        } catch (FeignException.Conflict error) {
+            pago.setEstadoSincronizacion("RECHAZADO");
+            pago.setActivo(false);
+            pagoRepository.save(pago);
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No se pudo confirmar la cuota",
+                    error
+            );
+        } catch (FeignException error) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "El pago quedo PENDIENTE: no se pudo confirmar la cuota",
+                    error
+            );
+        }
+
+        if (cuota == null
+                || !pago.getIdCompromiso().equals(cuota.idCompromiso())
+                || !pago.getNumeroCuota().equals(cuota.numeroCuota())
+                || !pago.getIdPago().equals(cuota.idPagoConfirmado())
+                || cuota.monto() == null
+                || pago.getMonto().compareTo(cuota.monto()) != 0
+                || !"PAGADO".equalsIgnoreCase(cuota.estado())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "El pago quedo PENDIENTE: respuesta invalida de la cuota"
+            );
+        }
+
+    } else {
         CompromisosClient.CompromisoResumen compromiso;
 
         try {
             compromiso = compromisosClient.marcarComoPagado(
                     pago.getIdCompromiso()
+            );
+        } catch (FeignException.Conflict error) {
+            pago.setEstadoSincronizacion("RECHAZADO");
+            pago.setActivo(false);
+            pagoRepository.save(pago);
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No se pudo confirmar el compromiso",
+                    error
             );
         } catch (FeignException error) {
             throw new ResponseStatusException(
@@ -115,10 +173,12 @@ public class PagoService {
                     "El pago quedo PENDIENTE: respuesta invalida de compromisos-service"
             );
         }
-
-        pago.setEstadoSincronizacion("CONFIRMADO");
-        return pagoRepository.save(pago);
     }
+
+    pago.setEstadoSincronizacion("CONFIRMADO");
+    return pagoRepository.save(pago);
+}
+
 
     public List<Pago> listarTodos() {
         return pagoRepository.findAll();
@@ -437,14 +497,34 @@ public class PagoService {
         return compromiso;
     }
 
-    private void validarPagoNuevo(
-            Pago datos,
-            CompromisosClient.CompromisoResumen compromiso
-    ) {
-        if (!"PENDIENTE".equalsIgnoreCase(compromiso.estado().trim())) {
+    
+private void validarPagoNuevo(
+        Pago datos,
+        CompromisosClient.CompromisoResumen compromiso
+) {
+    if (!"PENDIENTE".equalsIgnoreCase(compromiso.estado().trim())) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Solo se pueden pagar compromisos pendientes"
+        );
+    }
+
+    int totalCuotas = compromiso.totalCuotas() == null
+            ? 1 : compromiso.totalCuotas();
+
+    if (totalCuotas < 1 || totalCuotas > 12) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY,
+                "Cantidad de cuotas invalida"
+        );
+    }
+
+    if (totalCuotas == 1) {
+        if (datos.getNumeroCuota() != null
+                && datos.getNumeroCuota() != 1) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Solo se pueden pagar compromisos pendientes"
+                    HttpStatus.BAD_REQUEST,
+                    "Este compromiso es de pago unico"
             );
         }
 
@@ -456,43 +536,137 @@ public class PagoService {
         }
 
         if (pagoRepository.existsByIdCompromisoAndActivoTrue(
-                datos.getIdCompromiso()
-        )) {
+                datos.getIdCompromiso())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "El compromiso ya tiene un pago registrado"
             );
         }
+
+        return;
     }
 
-    private void validarModificacion(
-            Pago datos,
-            Pago pago,
-            CompromisosClient.CompromisoResumen compromiso
-    ) {
-        if (!Boolean.TRUE.equals(pago.getActivo())) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "No se pueden modificar pagos inactivos"
-            );
-        }
+    Integer numeroCuota = datos.getNumeroCuota();
 
-        if (!pago.getIdUsuario().equals(datos.getIdUsuario())
-                || !pago.getIdCompromiso().equals(datos.getIdCompromiso())) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "No se puede cambiar el usuario ni el compromiso de un pago"
-            );
-        }
-
-        if (datos.getMonto().compareTo(compromiso.monto()) != 0
-                || datos.getMonto().compareTo(pago.getMonto()) != 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "No se puede modificar el monto del pago"
-            );
-        }
+    if (numeroCuota == null
+            || numeroCuota < 1
+            || numeroCuota > totalCuotas) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Numero de cuota invalido"
+        );
     }
+
+    CompromisosClient.CuotaResumen cuota;
+
+    try {
+        cuota = compromisosClient.consultarCuota(
+                datos.getIdCompromiso(),
+                numeroCuota
+        );
+    } catch (FeignException.NotFound error) {
+        throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Cuota no encontrada",
+                error
+        );
+    } catch (FeignException.Conflict error) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "La cuota no esta disponible",
+                error
+        );
+    } catch (FeignException error) {
+        throw new ResponseStatusException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "No se pudo consultar la cuota",
+                error
+        );
+    }
+
+    if (cuota == null
+            || !datos.getIdCompromiso().equals(cuota.idCompromiso())
+            || !numeroCuota.equals(cuota.numeroCuota())
+            || cuota.monto() == null
+            || cuota.estado() == null) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_GATEWAY,
+                "Respuesta invalida de la cuota"
+        );
+    }
+
+    if (!"PENDIENTE".equalsIgnoreCase(cuota.estado())
+            || cuota.idPagoConfirmado() != null) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "La cuota ya esta pagada"
+        );
+    }
+
+    if (datos.getMonto().compareTo(cuota.monto()) != 0) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El monto debe coincidir con la cuota"
+        );
+    }
+
+    if (pagoRepository.existsByIdCompromisoAndNumeroCuotaAndActivoTrue(
+            datos.getIdCompromiso(),
+            numeroCuota)) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "La cuota ya tiene un pago registrado"
+        );
+    }
+}
+
+
+    
+private void validarModificacion(
+        Pago datos,
+        Pago pago,
+        CompromisosClient.CompromisoResumen compromiso
+) {
+    if (!Boolean.TRUE.equals(pago.getActivo())) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "No se pueden modificar pagos inactivos"
+        );
+    }
+
+    if (!pago.getIdUsuario().equals(datos.getIdUsuario())
+            || !pago.getIdCompromiso().equals(datos.getIdCompromiso())) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "No se puede cambiar el usuario ni el compromiso de un pago"
+        );
+    }
+
+    if (!java.util.Objects.equals(
+            pago.getNumeroCuota(),
+            datos.getNumeroCuota())) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "No se puede cambiar la cuota de un pago"
+        );
+    }
+
+    if (datos.getMonto().compareTo(pago.getMonto()) != 0) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "No se puede modificar el monto del pago"
+        );
+    }
+
+    if (pago.getNumeroCuota() == null
+            && datos.getMonto().compareTo(compromiso.monto()) != 0) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "El monto debe coincidir con el compromiso"
+        );
+    }
+}
+
 
     private String limpiarReferencia(String referencia) {
 

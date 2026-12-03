@@ -18,6 +18,9 @@ public class Pago {
     @Column(nullable = false)
     private Long idCompromiso;
 
+    @Column(name = "numero_cuota")
+    private Integer numeroCuota;
+
     @Column(nullable = false, precision = 15, scale = 2)
     private BigDecimal monto;
 
@@ -109,5 +112,13 @@ public class Pago {
 
     public void setEstadoSincronizacion(String estadoSincronizacion) {
         this.estadoSincronizacion = estadoSincronizacion;
+    }
+
+    public Integer getNumeroCuota() {
+        return numeroCuota;
+    }
+
+    public void setNumeroCuota(Integer numeroCuota) {
+        this.numeroCuota = numeroCuota;
     }
 }

@@ -28,8 +28,14 @@ class CompromisoCoberturaTest {
     @BeforeEach void preparar() {
         repo = mock(CompromisoRepository.class);
         empresas = mock(EmpresasClient.class);
-        usuarios = mock(UsuariosClient.class);
-        service = new CompromisoService(repo, empresas, usuarios);
+        usuarios = mock(UsuariosClient.class); 
+        service = new CompromisoService(
+                repo,
+                mock(cl.pagoflex.compromisos.repository.CuotaCompromisoRepository.class),
+                empresas,
+                usuarios
+        );
+
     }
     Compromiso datos() {
         Compromiso c = new Compromiso();

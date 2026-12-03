@@ -27,7 +27,13 @@ class CompromisoServiceTest {
         repositorio = mock(CompromisoRepository.class);
         empresas = mock(EmpresasClient.class);
         usuarios = mock(UsuariosClient.class);
-        servicio = new CompromisoService(repositorio, empresas, usuarios);
+        servicio = new CompromisoService(
+                repositorio,
+                mock(cl.pagoflex.compromisos.repository.CuotaCompromisoRepository.class),
+                empresas,
+                usuarios
+        );
+
     }
 
     private Compromiso compromiso() {
@@ -124,4 +130,50 @@ class CompromisoServiceTest {
         assertFalse(c.getActivo());
         verify(repositorio).save(c);
     }
+
+
+@Test
+void rechazaPagoSiExisteCompromisoAnteriorPendiente() {
+    Compromiso actual = compromiso();
+
+    when(repositorio.findById(6L))
+            .thenReturn(Optional.of(actual));
+
+    when(repositorio.existeCompromisoAnteriorPendiente(
+            3L,
+            1L,
+            LocalDate.of(2026, 12, 1),
+            6L
+    )).thenReturn(true);
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.marcarComoPagado(6L)
+    );
+
+    assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+
+    verify(repositorio, never())
+            .marcarComoPagadoSiPendiente(any());
+}
+
+@Test
+void rechazaPagoUnicoEnCompromisoConCuotas() {
+    Compromiso actual = compromiso();
+    actual.setTotalCuotas(5);
+
+    when(repositorio.findById(6L))
+            .thenReturn(Optional.of(actual));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.marcarComoPagado(6L)
+    );
+
+    assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+
+    verify(repositorio, never())
+            .marcarComoPagadoSiPendiente(any());
+}
+
 }
