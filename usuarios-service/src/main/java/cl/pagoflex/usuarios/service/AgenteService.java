@@ -38,7 +38,20 @@ public class AgenteService {
         this.correoService = correoService;
     }
 
-    public UsuarioResponse crear(CrearAgenteRequest request) {
+    
+        public UsuarioResponse crear(CrearAgenteRequest request) {
+        return crearConRol(request, "AGENTE");
+        }
+
+        public UsuarioResponse crearAdministrador(CrearAgenteRequest request) {
+        return crearConRol(request, "ADMINISTRADOR");
+        }
+
+        private UsuarioResponse crearConRol(
+                CrearAgenteRequest request,
+                String nombreRol
+        ) {
+
 
         String nombres = request.nombres().trim();
         String apellidos = request.apellidos().trim();
@@ -50,12 +63,14 @@ public class AgenteService {
 
         String contrasenaTemporal = generadorContrasena.generar();
 
-        Rol rol = rolRepository.findByNombreRol("AGENTE")
-                .orElseThrow(() ->
-                        new IllegalStateException(
-                                "El rol AGENTE no existe"
-                        )
-                );
+        
+        Rol rol = rolRepository.findByNombreRol(nombreRol)
+        .orElseThrow(() ->
+                new IllegalStateException(
+                        "El rol " + nombreRol + " no existe"
+                )
+        );
+
 
         Usuario usuario = new Usuario();
 
@@ -71,16 +86,23 @@ public class AgenteService {
 
         Usuario guardado = usuarioRepository.saveAndFlush(usuario);
 
+        
+String tipoCuenta = "ADMINISTRADOR".equals(nombreRol)
+        ? "administrador"
+        : "agente";
+
         String mensaje = "Bienvenido, " + nombres + " " + apellidos
-                + "\n\nTu cuenta de agente PagoFlex ha sido creada."
+                + "\n\nTu cuenta de " + tipoCuenta
+                + " PagoFlex ha sido creada."
                 + "\n\nCorreo: " + correo
                 + "\nContraseña temporal: " + contrasenaTemporal
                 + "\n\nDebes cambiar tu contraseña al iniciar sesión.";
 
         correoService.enviar(
-                "PagoFlex - Credenciales de agente",
+                "PagoFlex - Credenciales de " + tipoCuenta,
                 mensaje
         );
+
 
         guardado.setActivo(true);
         usuarioRepository.saveAndFlush(guardado);

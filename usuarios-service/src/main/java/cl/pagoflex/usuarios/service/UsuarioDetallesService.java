@@ -33,11 +33,23 @@ public class UsuarioDetallesService implements UserDetailsService {
                         )
                 );
 
+        
         String rol = usuario.getRol().getNombreRol();
+
+        boolean administradorPendiente =
+                "ADMINISTRADOR".equals(rol)
+                && Boolean.TRUE.equals(
+                        usuario.getRequiereCambioContrasena()
+                );
+
+        String autoridad = administradorPendiente
+                ? "ROLE_CAMBIO_CONTRASENA_PENDIENTE"
+                : "ROLE_" + rol;
+
 
         return User.withUsername(usuario.getCorreo())
                 .password(usuario.getContrasenaHash())
-                .authorities("ROLE_" + rol)
+                .authorities(autoridad)
                 .disabled(!Boolean.TRUE.equals(usuario.getActivo()))
                 .build();
     }

@@ -59,13 +59,14 @@ public class AutorizacionLecturaService {
         }
 
 
-        if ("AGENTE".equals(identidad.rol())
-                && identidad.requiereCambioContrasena()) {
+        
+        if (identidad.requiereCambioContrasena()) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Debe cambiar su contrasena temporal antes de continuar"
             );
         }
+
 
 
         return identidad;

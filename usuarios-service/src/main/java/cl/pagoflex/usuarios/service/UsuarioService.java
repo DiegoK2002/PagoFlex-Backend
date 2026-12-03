@@ -299,13 +299,21 @@ public void activarContrasena(
         );
     }
 
-    if (!"AGENTE".equals(usuario.getRol().getNombreRol())
-            || !Boolean.TRUE.equals(usuario.getRequiereCambioContrasena())) {
+    
+String nombreRol = usuario.getRol().getNombreRol();
+
+boolean rolPermitido =
+        "AGENTE".equals(nombreRol)
+        || "ADMINISTRADOR".equals(nombreRol);
+
+        if (!rolPermitido
+                || !Boolean.TRUE.equals(usuario.getRequiereCambioContrasena())) {
         throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
                 "La cuenta no requiere activacion de contrasena"
         );
-    }
+        }
+
 
     if (contrasenaNueva == null
             || contrasenaNueva.isBlank()

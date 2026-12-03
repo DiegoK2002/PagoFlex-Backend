@@ -2,6 +2,7 @@ package cl.pagoflex.compromisos.config;
 
 import cl.pagoflex.compromisos.model.Compromiso;
 import cl.pagoflex.compromisos.repository.CompromisoRepository;
+import cl.pagoflex.compromisos.service.CompromisoService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Configuration;
@@ -72,22 +73,36 @@ public class CompromisosDemoConfig {
     };
 
     private final CompromisoRepository compromisos;
+    private final CompromisoService servicio;
     private final RestClient http = RestClient.create();
     private boolean inicializado;
 
-    public CompromisosDemoConfig(CompromisoRepository compromisos) {
+    
+    public CompromisosDemoConfig(
+            CompromisoRepository compromisos,
+            CompromisoService servicio
+    ) {
         this.compromisos = compromisos;
+        this.servicio = servicio;
     }
+
 
     @Scheduled(initialDelay = 9000, fixedDelay = 20000)
     public synchronized void cargarDatosDeDemostracion() {
         if (inicializado) return;
         try {
-            if (compromisos.count() > 0) {
-                actualizarTitulosIniciales();
-                inicializado = true;
+            
+        if (compromisos.count() > 0) {
+            actualizarTitulosIniciales();
+
+            if (!crearCincoCompromisosConCuotas()) {
                 return;
             }
+
+            inicializado = true;
+            return;
+        }
+
 
             Map<String, Object> usuario = encontrarPorTexto(
                     obtener("http://localhost:8081/api/v1/usuarios", true),
@@ -126,13 +141,98 @@ public class CompromisosDemoConfig {
                     datos.add(c);
                 }
             }
-            compromisos.saveAll(datos);
-            inicializado = true;
-            log.info("Veinticinco compromisos iniciales creados");
+            
+        compromisos.saveAll(datos);
+
+        if (!crearCincoCompromisosConCuotas()) {
+            return;
+        }
+
+        inicializado = true;
+        log.info("Treinta compromisos de demostracion preparados");
+
         } catch (Exception ex) {
             log.warn("Inicialización de compromisos pendiente: {}", ex.getMessage());
         }
     }
+
+
+private boolean crearCincoCompromisosConCuotas() {
+
+    Map<String, Object> usuario = encontrarPorTexto(
+            obtener("http://localhost:8081/api/v1/usuarios", true),
+            "correo",
+            "crojas@correo.ejemplo"
+    );
+
+    if (usuario == null) {
+        return false;
+    }
+
+    long idUsuario = numero(usuario, "idUsuario");
+
+    Map<String, Long> empresas = new HashMap<>();
+
+    for (Map<String, Object> empresa :
+            obtener("http://localhost:8082/api/v1/empresas", false)) {
+
+        empresas.put(
+                String.valueOf(empresa.get("nombre")),
+                numero(empresa, "idEmpresa")
+        );
+    }
+
+    for (String nombreEmpresa : EMPRESAS) {
+        if (!empresas.containsKey(nombreEmpresa)) {
+            return false;
+        }
+    }
+
+    String[] nombres = {
+            "Agua potable en cuotas",
+            "Electricidad en cuotas",
+            "Internet en cuotas",
+            "Compra del hogar en cuotas",
+            "Servicios residenciales en cuotas"
+    };
+
+    int[] cantidades = {2, 3, 4, 6, 12};
+
+    List<Compromiso> existentes =
+            compromisos.findByIdUsuario(idUsuario);
+
+    for (int i = 0; i < nombres.length; i++) {
+
+        String nombre = nombres[i];
+
+        boolean existe = existentes.stream()
+                .anyMatch(c -> nombre.equals(c.getNombre()));
+
+        if (existe) {
+            continue;
+        }
+
+        Compromiso nuevo = new Compromiso();
+
+        nuevo.setIdUsuario(idUsuario);
+        nuevo.setIdEmpresa(empresas.get(EMPRESAS[i]));
+        nuevo.setNombre(nombre);
+
+        nuevo.setMonto(
+                BigDecimal.valueOf(40000L + i * 12500L)
+        );
+
+        nuevo.setFechaVencimiento(
+                LocalDate.now().plusDays(30L + i * 10L)
+        );
+
+        nuevo.setTotalCuotas(cantidades[i]);
+
+        servicio.registrar(nuevo);
+    }
+
+    return true;
+}
 
     
 private void actualizarTitulosIniciales() {

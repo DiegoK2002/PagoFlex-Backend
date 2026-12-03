@@ -18,10 +18,14 @@ public class SeguridadConfig {
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth   
+                
                 .requestMatchers(
                         "/api/v1/usuarios/agentes",
-                        "/api/v1/usuarios/agentes/**"
+                        "/api/v1/usuarios/agentes/**",
+                        "/api/v1/usuarios/administradores",
+                        "/api/v1/usuarios/administradores/**"
                 ).hasRole("ADMINISTRADOR")
+
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/usuarios/verificar-administrador"
