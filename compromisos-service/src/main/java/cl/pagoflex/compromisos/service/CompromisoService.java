@@ -172,14 +172,44 @@ Compromiso compromiso = buscarPorId(id);
         return compromisoRepository.save(compromiso);
     }
 
-    public void eliminar(Long id) {
 
-        Compromiso compromiso = buscarPorId(id);
 
-        compromiso.setActivo(false);
+public Compromiso restaurar(Long id) {
+    Compromiso compromiso = buscarPorId(id);
 
-        compromisoRepository.save(compromiso);
+    if (!"ANULADO".equals(compromiso.getEstado())
+            && !"PENDIENTE".equals(compromiso.getEstado())) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "El compromiso no se puede restaurar desde su estado actual."
+        );
     }
+
+    compromiso.setEstado("PENDIENTE");
+    compromiso.setActivo(true);
+
+    return compromisoRepository.save(compromiso);
+}
+
+
+
+    
+public void eliminar(Long id) {
+    Compromiso compromiso = buscarPorId(id);
+
+    if ("PAGADO".equals(compromiso.getEstado())) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "No se puede anular un compromiso completamente pagado."
+        );
+    }
+
+    compromiso.setEstado("ANULADO");
+    compromiso.setActivo(false);
+
+    compromisoRepository.save(compromiso);
+}
+
 
     private void validarUsuario(Long idUsuario) {
 

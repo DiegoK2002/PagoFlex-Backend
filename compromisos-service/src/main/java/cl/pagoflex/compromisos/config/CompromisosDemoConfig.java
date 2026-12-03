@@ -120,7 +120,9 @@ public class CompromisosDemoConfig {
                         default -> hoy.plusDays(18L + numero * 3L);
                     });
                     c.setEstado(tipo == 1 ? "PENDIENTE" : ESTADOS[tipo]);
-                    c.setActivo(true);
+                    
+                    c.setActivo(!"ANULADO".equals(c.getEstado()));
+
                     datos.add(c);
                 }
             }
@@ -132,20 +134,36 @@ public class CompromisosDemoConfig {
         }
     }
 
-    private void actualizarTitulosIniciales() {
-        for (Compromiso compromiso : compromisos.findAll()) {
-            String nombre = compromiso.getNombre();
-            if (nombre == null) continue;
-            for (int tipo = 0; tipo < ESTADOS.length; tipo++) {
-                for (int numero = 1; numero <= 5; numero++) {
-                    if (nombre.equals("DEMO - " + ESTADOS[tipo] + " " + numero)) {
-                        compromiso.setNombre(NOMBRES[tipo][numero - 1]);
-                        compromisos.save(compromiso);
-                    }
+    
+private void actualizarTitulosIniciales() {
+    for (Compromiso compromiso : compromisos.findAll()) {
+        String nombre = compromiso.getNombre();
+        if (nombre == null) continue;
+
+        boolean modificado = false;
+
+        for (int tipo = 0; tipo < ESTADOS.length; tipo++) {
+            for (int numero = 1; numero <= 5; numero++) {
+                if (nombre.equals("DEMO - " + ESTADOS[tipo] + " " + numero)) {
+                    compromiso.setNombre(NOMBRES[tipo][numero - 1]);
+                    modificado = true;
                 }
             }
         }
+
+        if ("ANULADO".equals(compromiso.getEstado())
+                && java.util.Arrays.asList(NOMBRES[4])
+                        .contains(compromiso.getNombre())) {
+            compromiso.setActivo(false);
+            modificado = true;
+        }
+
+        if (modificado) {
+            compromisos.save(compromiso);
+        }
     }
+}
+
 
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> obtener(String url, boolean conAdministrador) {

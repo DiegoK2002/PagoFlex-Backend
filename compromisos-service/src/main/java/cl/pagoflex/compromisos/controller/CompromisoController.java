@@ -159,6 +159,21 @@ public class CompromisoController {
         );
     }
 
+
+@PutMapping("/{id}/restaurar")
+public ResponseEntity<Compromiso> restaurar(
+        @PathVariable Long id,
+        @RequestHeader(value = "Authorization", required = false)
+        String autorizacion
+) {
+    autorizacionAdministradorService.exigirAdministrador(autorizacion);
+
+    return ResponseEntity.ok(
+            compromisoService.restaurar(id)
+    );
+}
+
+
     @Operation(summary = "Anular compromiso",
             description = "Desactiva el compromiso sin borrar su historial; requiere administrador.")
     @ApiResponses({
