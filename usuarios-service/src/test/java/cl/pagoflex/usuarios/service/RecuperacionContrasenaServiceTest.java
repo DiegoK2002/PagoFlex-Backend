@@ -184,61 +184,115 @@ class RecuperacionContrasenaServiceTest {
         verifyNoInteractions(correo);
     }
 
-    @Test
-    void codigoIncorrectoIncrementaIntentos() {
-        Usuario usuario = usuarioActivo();
-        CodigoRecuperacion codigo = codigoVigente(usuario);
+    
+@Test
+void codigoIncorrectoIncrementaIntentos() {
+    Usuario usuario = usuarioActivo();
+    CodigoRecuperacion codigo = codigoVigente(usuario);
 
-        when(usuarios.findByCorreoIgnoreCase("ana@example.com"))
-                .thenReturn(Optional.of(usuario));
+    org.springframework.test.util.ReflectionTestUtils.setField(
+            codigo,
+            "idRecuperacion",
+            11L
+    );
 
-        when(codigos.findByUsuario(usuario))
-                .thenReturn(Optional.of(codigo));
+    when(usuarios.findByCorreoIgnoreCase("ana@example.com"))
+            .thenReturn(Optional.of(usuario));
 
-        boolean resultado = servicio.confirmarRecuperacion(
-                new ConfirmarRecuperacionRequest(
-                        "ana@example.com",
-                        "11.111.111-1",
-                        "000000",
-                        "NuevaClave123!"
-                )
-        );
+    when(codigos.findByUsuario(usuario))
+            .thenReturn(Optional.of(codigo));
 
-        assertFalse(resultado);
-        assertEquals(1, codigo.getIntentosFallidos());
-        assertFalse(codigo.isUtilizado());
+    when(codigos.registrarIntentoFallido(
+            eq(11L),
+            eq("hash-codigo"),
+            any(LocalDateTime.class)
+    )).thenReturn(1);
 
-        verify(codigos).save(codigo);
-        verify(usuarios, never()).save(any());
-    }
+    boolean resultado = servicio.confirmarRecuperacion(
+            new ConfirmarRecuperacionRequest(
+                    "ana@example.com",
+                    "11.111.111-1",
+                    "000000",
+                    "NuevaClave123!"
+            )
+    );
 
-    @Test
-    void cincoIntentosFallidosInvalidanCodigo() {
-        Usuario usuario = usuarioActivo();
-        CodigoRecuperacion codigo = codigoVigente(usuario);
-        codigo.setIntentosFallidos(4);
+    assertFalse(resultado);
 
-        when(usuarios.findByCorreoIgnoreCase("ana@example.com"))
-                .thenReturn(Optional.of(usuario));
+    verify(codigos).registrarIntentoFallido(
+            eq(11L),
+            eq("hash-codigo"),
+            any(LocalDateTime.class)
+    );
 
-        when(codigos.findByUsuario(usuario))
-                .thenReturn(Optional.of(codigo));
+    verify(codigos, never()).save(any());
+    verify(usuarios, never()).save(any());
+}
 
-        boolean resultado = servicio.confirmarRecuperacion(
-                new ConfirmarRecuperacionRequest(
-                        "ana@example.com",
-                        "11.111.111-1",
-                        "000000",
-                        "NuevaClave123!"
-                )
-        );
 
-        assertFalse(resultado);
-        assertEquals(5, codigo.getIntentosFallidos());
-        assertTrue(codigo.isUtilizado());
+    
+@Test
+void cincoIntentosFallidosInvalidanCodigo() {
+    Usuario usuario = usuarioActivo();
+    CodigoRecuperacion codigo = codigoVigente(usuario);
 
-        verify(usuarios, never()).save(any());
-    }
+    org.springframework.test.util.ReflectionTestUtils.setField(
+            codigo,
+            "idRecuperacion",
+            11L
+    );
+
+    codigo.setIntentosFallidos(4);
+
+    when(usuarios.findByCorreoIgnoreCase("ana@example.com"))
+            .thenReturn(Optional.of(usuario));
+
+    when(codigos.findByUsuario(usuario))
+            .thenReturn(Optional.of(codigo));
+
+    when(codigos.registrarIntentoFallido(
+            eq(11L),
+            eq("hash-codigo"),
+            any(LocalDateTime.class)
+    )).thenReturn(1);
+
+    ConfirmarRecuperacionRequest solicitudIncorrecta =
+            new ConfirmarRecuperacionRequest(
+                    "ana@example.com",
+                    "11.111.111-1",
+                    "000000",
+                    "NuevaClave123!"
+            );
+
+    assertFalse(servicio.confirmarRecuperacion(solicitudIncorrecta));
+
+    verify(codigos, times(1)).registrarIntentoFallido(
+            eq(11L),
+            eq("hash-codigo"),
+            any(LocalDateTime.class)
+    );
+
+    codigo.setIntentosFallidos(5);
+
+    ConfirmarRecuperacionRequest solicitudCorrecta =
+            new ConfirmarRecuperacionRequest(
+                    "ana@example.com",
+                    "11.111.111-1",
+                    "123456",
+                    "NuevaClave123!"
+            );
+
+    assertFalse(servicio.confirmarRecuperacion(solicitudCorrecta));
+
+    verify(codigos, never()).consumirCodigoDisponible(
+            any(),
+            any(),
+            any()
+    );
+
+    verify(usuarios, never()).save(any());
+}
+
 
     @Test
     void codigoVencidoNoCambiaContrasena() {
@@ -252,8 +306,10 @@ class RecuperacionContrasenaServiceTest {
         when(usuarios.findByCorreoIgnoreCase("ana@example.com"))
                 .thenReturn(Optional.of(usuario));
 
-        when(codigos.findByUsuario(usuario))
-                .thenReturn(Optional.of(codigo));
+        
+when(codigos.findByUsuario(usuario))
+        .thenReturn(Optional.of(codigo));
+
 
         boolean resultado = servicio.confirmarRecuperacion(
                 new ConfirmarRecuperacionRequest(
@@ -270,38 +326,61 @@ class RecuperacionContrasenaServiceTest {
         verify(usuarios, never()).save(any());
     }
 
-    @Test
-    void codigoCorrectoCambiaContrasenaUnaSolaVez() {
-        Usuario usuario = usuarioActivo();
-        CodigoRecuperacion codigo = codigoVigente(usuario);
+    
+@Test
+void codigoCorrectoCambiaContrasenaUnaSolaVez() {
+    Usuario usuario = usuarioActivo();
+    CodigoRecuperacion codigo = codigoVigente(usuario);
 
-        when(usuarios.findByCorreoIgnoreCase("ana@example.com"))
-                .thenReturn(Optional.of(usuario));
+    org.springframework.test.util.ReflectionTestUtils.setField(
+            codigo,
+            "idRecuperacion",
+            11L
+    );
 
-        when(codigos.findByUsuario(usuario))
-                .thenReturn(Optional.of(codigo));
+    when(usuarios.findByCorreoIgnoreCase("ana@example.com"))
+            .thenReturn(Optional.of(usuario));
 
-        when(encoder.matches("123456", "hash-codigo"))
-                .thenReturn(true);
+    when(codigos.findByUsuario(usuario))
+            .thenReturn(Optional.of(codigo));
 
-        when(encoder.encode("NuevaClave123!"))
-                .thenReturn("hash-nuevo");
+    when(encoder.matches("123456", "hash-codigo"))
+            .thenReturn(true);
 
-        ConfirmarRecuperacionRequest solicitud =
-                new ConfirmarRecuperacionRequest(
-                        "ana@example.com",
-                        "11.111.111-1",
-                        "123456",
-                        "NuevaClave123!"
-                );
+    when(encoder.encode("NuevaClave123!"))
+            .thenReturn("hash-nuevo");
 
-        assertTrue(servicio.confirmarRecuperacion(solicitud));
-        assertEquals("hash-nuevo", usuario.getContrasenaHash());
-        assertTrue(codigo.isUtilizado());
+    when(codigos.consumirCodigoDisponible(
+            eq(11L),
+            eq("hash-codigo"),
+            any(LocalDateTime.class)
+    )).thenReturn(1, 0);
 
-        assertFalse(servicio.confirmarRecuperacion(solicitud));
+    ConfirmarRecuperacionRequest solicitud =
+            new ConfirmarRecuperacionRequest(
+                    "ana@example.com",
+                    "11.111.111-1",
+                    "123456",
+                    "NuevaClave123!"
+            );
 
-        verify(usuarios, times(1)).save(usuario);
-        verify(codigos, times(1)).save(codigo);
-    }
+    assertTrue(servicio.confirmarRecuperacion(solicitud));
+
+    assertEquals(
+            "hash-nuevo",
+            usuario.getContrasenaHash()
+    );
+
+    assertFalse(servicio.confirmarRecuperacion(solicitud));
+
+    verify(usuarios, times(1)).save(usuario);
+
+    verify(codigos, times(2)).consumirCodigoDisponible(
+            eq(11L),
+            eq("hash-codigo"),
+            any(LocalDateTime.class)
+    );
 }
+
+}
+

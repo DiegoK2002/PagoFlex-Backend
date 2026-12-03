@@ -132,12 +132,16 @@ public class RecuperacionContrasenaService {
             return false;
         }
 
+        
+        
         Optional<CodigoRecuperacion> resultadoCodigo =
                 codigoRepository.findByUsuario(usuario);
 
+
         if (resultadoCodigo.isEmpty()) {
-            return false;
+        return false;
         }
+
 
         CodigoRecuperacion recuperacion =
                 resultadoCodigo.get();
@@ -149,21 +153,20 @@ public class RecuperacionContrasenaService {
             return false;
         }
 
-        if (!passwordEncoder.matches(
-                request.codigo(),
-                recuperacion.getCodigoHash()
-        )) {
-            recuperacion.setIntentosFallidos(
-                    recuperacion.getIntentosFallidos() + 1
-            );
+        
+if (!passwordEncoder.matches(
+        request.codigo(),
+        recuperacion.getCodigoHash()
+)) {
+    codigoRepository.registrarIntentoFallido(
+            recuperacion.getIdRecuperacion(),
+            recuperacion.getCodigoHash(),
+            LocalDateTime.now()
+    );
 
-            if (recuperacion.getIntentosFallidos() >= 5) {
-                recuperacion.setUtilizado(true);
-            }
+    return false;
+}
 
-            codigoRepository.save(recuperacion);
-            return false;
-        }
 
         String nuevaContrasena = request.contrasenaNueva();
 
@@ -171,15 +174,24 @@ public class RecuperacionContrasenaService {
             return false;
         }
 
-        usuario.setContrasenaHash(
-                passwordEncoder.encode(nuevaContrasena)
-        );
+        
+int codigosConsumidos = codigoRepository.consumirCodigoDisponible(
+        recuperacion.getIdRecuperacion(),
+        recuperacion.getCodigoHash(),
+        LocalDateTime.now()
+);
 
-        recuperacion.setUtilizado(true);
+if (codigosConsumidos != 1) {
+    return false;
+}
 
-        usuarioRepository.save(usuario);
-        codigoRepository.save(recuperacion);
+usuario.setContrasenaHash(
+        passwordEncoder.encode(nuevaContrasena)
+);
 
-        return true;
+usuarioRepository.save(usuario);
+
+return true;
+
     }
 }
