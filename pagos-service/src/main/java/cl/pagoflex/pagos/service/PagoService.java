@@ -58,6 +58,11 @@ public class PagoService {
                         : null
         );
         pago.setMonto(datos.getMonto());
+        pago.setVersionPlan(
+                compromiso.versionPlan() == null
+                        ? 0L
+                        : compromiso.versionPlan()
+        );
         pago.setFechaPago(datos.getFechaPago());
         pago.setMetodoPago(datos.getMetodoPago().trim());
         pago.setReferenciaComprobante(
@@ -102,11 +107,14 @@ private Pago confirmarSincronizacion(Pago pago) {
         CompromisosClient.CuotaResumen cuota;
 
         try {
-            cuota = compromisosClient.confirmarPagoCuota(
-                    pago.getIdCompromiso(),
-                    pago.getNumeroCuota(),
-                    pago.getIdPago()
-            );
+            
+                cuota = compromisosClient.confirmarPagoCuota(
+                        pago.getIdCompromiso(),
+                        pago.getNumeroCuota(),
+                        pago.getIdPago(),
+                        pago.getVersionPlan() == null ? 0L : pago.getVersionPlan()
+                );
+
         } catch (FeignException.Conflict error) {
             pago.setEstadoSincronizacion("RECHAZADO");
             pago.setActivo(false);
@@ -142,9 +150,11 @@ private Pago confirmarSincronizacion(Pago pago) {
         CompromisosClient.CompromisoResumen compromiso;
 
         try {
-            compromiso = compromisosClient.marcarComoPagado(
-                    pago.getIdCompromiso()
-            );
+                compromiso = compromisosClient.marcarComoPagado(
+                        pago.getIdCompromiso(),
+                        pago.getVersionPlan() == null ? 0L : pago.getVersionPlan()
+                );
+
         } catch (FeignException.Conflict error) {
             pago.setEstadoSincronizacion("RECHAZADO");
             pago.setActivo(false);

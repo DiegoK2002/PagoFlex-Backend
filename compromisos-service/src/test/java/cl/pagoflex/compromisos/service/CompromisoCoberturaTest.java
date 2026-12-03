@@ -33,7 +33,9 @@ class CompromisoCoberturaTest {
                 repo,
                 mock(cl.pagoflex.compromisos.repository.CuotaCompromisoRepository.class),
                 empresas,
-                usuarios
+                usuarios,
+                mock(cl.pagoflex.compromisos.client.PagosInternosClient.class)
+
         );
 
     }
@@ -88,7 +90,8 @@ class CompromisoCoberturaTest {
     @Test void actualizaTodosLosCampos() {
         referencias();
         Compromiso previo = datos();
-        when(repo.findById(4L)).thenReturn(Optional.of(previo));
+        previo.setVersionPlan(null);
+        when(repo.buscarParaEdicion(4L)).thenReturn(Optional.of(previo));
         when(repo.save(any())).thenAnswer(i -> i.getArgument(0));
         Compromiso cambios=datos(); cambios.setNombre(" Nueva deuda ");
         cambios.setMonto(new BigDecimal("999.99"));
@@ -96,6 +99,7 @@ class CompromisoCoberturaTest {
         assertEquals("Nueva deuda",r.getNombre());
         assertEquals(new BigDecimal("999.99"),r.getMonto());
         assertEquals(7L, r.getIdUsuario().longValue());
+        assertEquals(1L, r.getVersionPlan());
     }
     @Test void actualizacionInexistenteDevuelve404() {
         referencias();
@@ -145,23 +149,48 @@ class CompromisoCoberturaTest {
         when(empresas.buscarPorId(9L)).thenThrow(mock(FeignException.class));
         assertStatus(HttpStatus.SERVICE_UNAVAILABLE);
     }
-    @Test void confirmadoRepetidoEsIdempotente() {
-        Compromiso c=datos(); c.setEstado("pagado");
-        when(repo.findById(4L)).thenReturn(Optional.of(c));
-        assertSame(c, service.marcarComoPagado(4L));
-    }
-    @Test void marcarPagoEnEstadoInvalidoDaConflicto() {
-        when(repo.findById(4L)).thenReturn(Optional.of(datos()));
-        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
-            () -> service.marcarComoPagado(4L)).getStatusCode());
-    }
+    
+@Test
+void confirmadoRepetidoEsIdempotente() {
+    Compromiso c = datos();
+    c.setEstado("pagado");
+
+    when(repo.buscarParaEdicion(4L))
+            .thenReturn(Optional.of(c));
+
+    when(repo.findById(4L))
+            .thenReturn(Optional.of(c));
+
+    assertSame(c, service.marcarComoPagado(4L, 0L));
+}
+
+    
+@Test
+void marcarPagoEnEstadoInvalidoDaConflicto() {
+    Compromiso c = datos();
+
+    when(repo.buscarParaEdicion(4L))
+            .thenReturn(Optional.of(c));
+
+    when(repo.findById(4L))
+            .thenReturn(Optional.of(c));
+
+    assertEquals(
+            HttpStatus.CONFLICT,
+            assertThrows(
+                    ResponseStatusException.class,
+                    () -> service.marcarComoPagado(4L, 0L)
+            ).getStatusCode()
+    );
+}
+
     @Test void marcarPagoInexistenteDa404() {
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
-            () -> service.marcarComoPagado(4L)).getStatusCode());
+            () -> service.marcarComoPagado(4L, 0L)).getStatusCode());
     }
     @Test void marcarPagoIdNullDa400() {
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
-            () -> service.marcarComoPagado(null)).getStatusCode());
+            () -> service.marcarComoPagado(null, 0L)).getStatusCode());
     }
     @Test void eliminarInexistenteDa404() {
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,

@@ -37,6 +37,9 @@ public class Compromiso {
     @Column(name = "total_cuotas")
     private Integer totalCuotas = 1;
 
+    @Column(name = "version_plan")
+    private Long versionPlan = 0L;
+
     public Compromiso() {
     }
 
@@ -111,4 +114,14 @@ public class Compromiso {
     public void setTotalCuotas(Integer totalCuotas) {
         this.totalCuotas = totalCuotas;
     }
+
+
+    public Long getVersionPlan() {
+        return versionPlan == null ? 0L : versionPlan;
+    }
+
+    public void setVersionPlan(Long versionPlan) {
+        this.versionPlan = versionPlan;
+    }
+
 }

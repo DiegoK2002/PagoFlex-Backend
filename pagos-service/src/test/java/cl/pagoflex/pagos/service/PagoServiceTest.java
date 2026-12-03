@@ -54,13 +54,13 @@ class PagoServiceTest {
     @Test
     void registraPagoYConfirmaCompromiso() {
         prepararReferencias();
-        when(compromisos.marcarComoPagado(6L)).thenReturn(new CompromisosClient.CompromisoResumen(
+        when(compromisos.marcarComoPagado(6L, 0L)).thenReturn(new CompromisosClient.CompromisoResumen(
                 6L, 3L, new BigDecimal("18000"), "PAGADO", true));
         when(repositorio.save(any(Pago.class))).thenAnswer(inv -> inv.getArgument(0));
         Pago resultado = servicio.registrar(pago(), AUTORIZACION_PRUEBA);
         assertEquals("CONFIRMADO", resultado.getEstadoSincronizacion());
         verify(repositorio, times(2)).save(any(Pago.class));
-        verify(compromisos).marcarComoPagado(6L);
+        verify(compromisos).marcarComoPagado(6L, 0L);
     }
 
     @Test
@@ -106,7 +106,7 @@ class PagoServiceTest {
     void confirmaPagoPendienteSinCrearOtro() {
         Pago p = pago();
         when(repositorio.findById(4L)).thenReturn(Optional.of(p));
-        when(compromisos.marcarComoPagado(6L)).thenReturn(new CompromisosClient.CompromisoResumen(
+        when(compromisos.marcarComoPagado(6L, 0L)).thenReturn(new CompromisosClient.CompromisoResumen(
                 6L, 3L, new BigDecimal("18000"), "PAGADO", true));
         when(repositorio.save(any(Pago.class))).thenAnswer(inv -> inv.getArgument(0));
         assertEquals("CONFIRMADO", servicio.confirmarPendiente(4L).getEstadoSincronizacion());
@@ -119,7 +119,7 @@ class PagoServiceTest {
         p.setEstadoSincronizacion("CONFIRMADO");
         when(repositorio.findById(4L)).thenReturn(Optional.of(p));
         assertSame(p, servicio.confirmarPendiente(4L));
-        verify(compromisos, never()).marcarComoPagado(any());
+        verify(compromisos, never()).marcarComoPagado(any(), any());
         verify(repositorio, never()).save(any());
     }
 

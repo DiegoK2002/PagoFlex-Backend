@@ -4,11 +4,13 @@ import cl.pagoflex.compromisos.client.EmpresasClient;
 import cl.pagoflex.compromisos.client.UsuariosClient;
 import cl.pagoflex.compromisos.model.Compromiso;
 import cl.pagoflex.compromisos.repository.CompromisoRepository;
+import cl.pagoflex.compromisos.client.PagosInternosClient;
 
 import feign.FeignException;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,18 +28,23 @@ public class CompromisoService {
     private final CuotaCompromisoRepository cuotaRepository;
     private final EmpresasClient empresasClient;
     private final UsuariosClient usuariosClient;
+    private final PagosInternosClient pagosInternosClient;
 
+    
     public CompromisoService(
             CompromisoRepository compromisoRepository,
             CuotaCompromisoRepository cuotaRepository,
             EmpresasClient empresasClient,
-            UsuariosClient usuariosClient
+            UsuariosClient usuariosClient,
+            PagosInternosClient pagosInternosClient
     ) {
         this.compromisoRepository = compromisoRepository;
         this.cuotaRepository = cuotaRepository;
         this.empresasClient = empresasClient;
         this.usuariosClient = usuariosClient;
+        this.pagosInternosClient = pagosInternosClient;
     }
+
 
     @Transactional
     public Compromiso registrar(Compromiso datos) {
@@ -54,6 +61,9 @@ public class CompromisoService {
         compromiso.setMonto(datos.getMonto());
         compromiso.setFechaVencimiento(datos.getFechaVencimiento());
         compromiso.setTotalCuotas(datos.getTotalCuotas());
+        compromiso.setVersionPlan(
+                compromiso.getVersionPlan() + 1L
+        );
         compromiso.setEstado("PENDIENTE");
         compromiso.setActivo(true);
 
@@ -92,7 +102,9 @@ public class CompromisoService {
 
 
     
-    public Compromiso marcarComoPagado(Long id) {
+    
+        public Compromiso marcarComoPagado(Long id, Long versionPlan) {
+
 
         if (id == null || id <= 0L) {
             throw new ResponseStatusException(
@@ -102,7 +114,28 @@ public class CompromisoService {
         }
 
         
-Compromiso actual = buscarPorId(id);
+
+Compromiso actual = compromisoRepository
+        .buscarParaEdicion(id)
+        .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Compromiso no encontrado"
+        ));
+
+if (versionPlan == null || versionPlan < 0L) {
+    throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Version del plan invalida"
+    );
+}
+
+if (!Objects.equals(actual.getVersionPlan(), versionPlan)) {
+    throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "El compromiso fue modificado desde que se registro el pago"
+    );
+}
+
 
 if (Boolean.TRUE.equals(actual.getActivo())
         && "PENDIENTE".equalsIgnoreCase(actual.getEstado())) {
@@ -133,7 +166,11 @@ if (Boolean.TRUE.equals(actual.getActivo())
 int actualizados =
         compromisoRepository.marcarComoPagadoSiPendiente(id);
 
+
+
 Compromiso compromiso = buscarPorId(id);
+
+
 
 
         if (actualizados == 1) {
@@ -155,22 +192,117 @@ Compromiso compromiso = buscarPorId(id);
 
 
 
-    public Compromiso actualizar(Long id, Compromiso datos) {
+    
 
-        validarDatos(datos);
-        validarUsuario(datos.getIdUsuario());
-        validarEmpresa(datos.getIdEmpresa());
+@Transactional
+public Compromiso actualizar(Long id, Compromiso datos) {
 
-        Compromiso compromiso = buscarPorId(id);
+    validarDatos(datos);
 
-        compromiso.setIdUsuario(datos.getIdUsuario());
-        compromiso.setIdEmpresa(datos.getIdEmpresa());
+    Compromiso compromiso = compromisoRepository
+            .buscarParaEdicion(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Compromiso no encontrado"
+            ));
+
+
+    boolean cambioFinanciero =
+            !Objects.equals(compromiso.getIdUsuario(), datos.getIdUsuario())
+            || !Objects.equals(compromiso.getIdEmpresa(), datos.getIdEmpresa())
+            || compromiso.getMonto().compareTo(datos.getMonto()) != 0
+            || !Objects.equals(
+                    compromiso.getFechaVencimiento(),
+                    datos.getFechaVencimiento()
+            )
+            || !Objects.equals(
+                    compromiso.getTotalCuotas(),
+                    datos.getTotalCuotas()
+            );
+
+    if (!cambioFinanciero) {
         compromiso.setNombre(datos.getNombre().trim());
-        compromiso.setMonto(datos.getMonto());
-        compromiso.setFechaVencimiento(datos.getFechaVencimiento());
-
         return compromisoRepository.save(compromiso);
     }
+
+    if (!compromiso.getActivo()
+            || "ANULADO".equals(compromiso.getEstado())
+            || "PAGADO".equals(compromiso.getEstado())) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "El compromiso no admite modificaciones financieras"
+        );
+    }
+
+    List<CuotaCompromiso> cuotasActuales =
+            cuotaRepository.findByIdCompromisoOrderByNumeroCuotaAsc(id);
+
+    boolean cuotaPagada = cuotasActuales.stream().anyMatch(
+            cuota -> "PAGADO".equals(cuota.getEstado())
+                    || cuota.getIdPagoConfirmado() != null
+    );
+
+    if (cuotaPagada) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "No se pueden modificar las cuotas porque existen pagos confirmados"
+        );
+    }
+
+    boolean existenPagos;
+
+    try {
+        existenPagos =
+                pagosInternosClient.existenPagosQueBloqueanEdicion(id);
+    } catch (FeignException error) {
+        throw new ResponseStatusException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "No se pudo verificar el historial de pagos",
+                error
+        );
+    }
+
+    if (existenPagos) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "El compromiso tiene pagos pendientes o confirmados"
+        );
+    }
+
+    validarUsuario(datos.getIdUsuario());
+    validarEmpresa(datos.getIdEmpresa());
+
+    compromiso.setIdUsuario(datos.getIdUsuario());
+    compromiso.setIdEmpresa(datos.getIdEmpresa());
+    compromiso.setNombre(datos.getNombre().trim());
+    compromiso.setMonto(datos.getMonto());
+    compromiso.setFechaVencimiento(datos.getFechaVencimiento());
+    compromiso.setTotalCuotas(datos.getTotalCuotas());
+    compromiso.setVersionPlan(compromiso.getVersionPlan() + 1L);
+
+    List<CuotaCompromiso> nuevasCuotas;
+
+    try {
+        nuevasCuotas = GeneradorCuotas.generar(compromiso);
+    } catch (IllegalArgumentException error) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                error.getMessage(),
+                error
+        );
+    }
+
+    cuotaRepository.deleteAllInBatch(cuotasActuales);
+
+    Compromiso actualizado = compromisoRepository.save(compromiso);
+
+    if (!nuevasCuotas.isEmpty()) {
+        cuotaRepository.saveAll(nuevasCuotas);
+    }
+
+    return actualizado;
+}
+
 
 
 
@@ -358,11 +490,14 @@ public void eliminar(Long id) {
 
 @Transactional
 
+
 public CuotaCompromiso pagarCuota(
         Long idCompromiso,
         Integer numeroCuota,
-        Long idPago
+        Long idPago,
+        Long versionPlan
 ) {
+
 
     
 if (idCompromiso == null || idCompromiso <= 0
@@ -381,6 +516,22 @@ if (idCompromiso == null || idCompromiso <= 0
                     HttpStatus.NOT_FOUND,
                     "Compromiso no encontrado"
             ));
+
+    
+if (versionPlan == null || versionPlan < 0L) {
+    throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Version del plan invalida"
+    );
+}
+
+if (!Objects.equals(compromiso.getVersionPlan(), versionPlan)) {
+    throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "El plan de cuotas fue modificado desde que se registro el pago"
+    );
+}
+        
 
     
 CuotaCompromiso confirmada = cuotaRepository

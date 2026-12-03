@@ -68,4 +68,21 @@ public interface CompromisoRepository extends JpaRepository<Compromiso, Long> {
   );
 
 
+  
+@Query(
+        value = """
+                SELECT *
+                FROM compromisos
+                WHERE id_compromiso = :id
+                FOR UPDATE
+                """,
+        nativeQuery = true
+)
+Optional<Compromiso> buscarParaEdicion(
+        @Param("id") Long id
+);
+
+
+
+
 }

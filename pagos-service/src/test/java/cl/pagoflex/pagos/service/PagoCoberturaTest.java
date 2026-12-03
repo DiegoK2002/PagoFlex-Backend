@@ -137,7 +137,7 @@ class PagoCoberturaTest {
     }
     @Test void registrarConfirmaYNormalizaReferencia() {
         referencias();
-        when(compromisos.marcarComoPagado(32L)).thenReturn(compromiso("PAGADO"));
+        when(compromisos.marcarComoPagado(32L, 0L)).thenReturn(compromiso("PAGADO"));
         when(repo.save(any(Pago.class))).thenAnswer(i -> i.getArgument(0));
         Pago p=datos(); p.setReferenciaComprobante(" REF-1 ");
         var r=service.registrar(p,HEADER);
@@ -148,7 +148,7 @@ class PagoCoberturaTest {
     }
     @Test void registrarSinReferenciaDejaNull() {
         referencias();
-        when(compromisos.marcarComoPagado(32L)).thenReturn(compromiso("PAGADO"));
+        when(compromisos.marcarComoPagado(32L, 0L)).thenReturn(compromiso("PAGADO"));
         when(repo.save(any())).thenAnswer(i -> i.getArgument(0));
         var resultado=service.registrar(datos(),HEADER);
         assertNull(resultado.getReferenciaComprobante());
@@ -156,7 +156,7 @@ class PagoCoberturaTest {
     @Test void confirmacionNoDisponibleProduce503() {
         referencias();
         when(repo.save(any())).thenAnswer(i -> i.getArgument(0));
-        when(compromisos.marcarComoPagado(32L)).thenThrow(mock(FeignException.class));
+        when(compromisos.marcarComoPagado(32L, 0L)).thenThrow(mock(FeignException.class));
         assertRegistro(HttpStatus.SERVICE_UNAVAILABLE);
         verify(repo,times(1)).save(any());
     }

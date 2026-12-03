@@ -25,13 +25,18 @@ class CompromisoServiceTest {
     @BeforeEach
     void preparar() {
         repositorio = mock(CompromisoRepository.class);
+        when(repositorio.buscarParaEdicion(6L))
+                .thenAnswer(invocacion -> repositorio.findById(6L));
+
         empresas = mock(EmpresasClient.class);
         usuarios = mock(UsuariosClient.class);
         servicio = new CompromisoService(
                 repositorio,
                 mock(cl.pagoflex.compromisos.repository.CuotaCompromisoRepository.class),
                 empresas,
-                usuarios
+                usuarios,
+                mock(cl.pagoflex.compromisos.client.PagosInternosClient.class)
+
         );
 
     }
@@ -95,7 +100,7 @@ class CompromisoServiceTest {
         pagado.setEstado("PAGADO");
         when(repositorio.marcarComoPagadoSiPendiente(6L)).thenReturn(1);
         when(repositorio.findById(6L)).thenReturn(Optional.of(pagado));
-        assertEquals("PAGADO", servicio.marcarComoPagado(6L).getEstado());
+        assertEquals("PAGADO", servicio.marcarComoPagado(6L, 0L).getEstado());
     }
 
     @Test
@@ -104,7 +109,7 @@ class CompromisoServiceTest {
         pagado.setEstado("PAGADO");
         when(repositorio.marcarComoPagadoSiPendiente(6L)).thenReturn(0);
         when(repositorio.findById(6L)).thenReturn(Optional.of(pagado));
-        assertEquals("PAGADO", servicio.marcarComoPagado(6L).getEstado());
+        assertEquals("PAGADO", servicio.marcarComoPagado(6L, 0L).getEstado());
     }
 
     @Test
@@ -112,13 +117,13 @@ class CompromisoServiceTest {
         Compromiso inactivo = compromiso();
         inactivo.setActivo(false);
         when(repositorio.findById(6L)).thenReturn(Optional.of(inactivo));
-        var error = assertThrows(ResponseStatusException.class, () -> servicio.marcarComoPagado(6L));
+        var error = assertThrows(ResponseStatusException.class, () -> servicio.marcarComoPagado(6L, 0L));
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
     }
 
     @Test
     void rechazaIdDeCompromisoInvalido() {
-        var error = assertThrows(ResponseStatusException.class, () -> servicio.marcarComoPagado(0L));
+        var error = assertThrows(ResponseStatusException.class, () -> servicio.marcarComoPagado(0L, 0L));
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
     }
 
@@ -148,7 +153,7 @@ void rechazaPagoSiExisteCompromisoAnteriorPendiente() {
 
     ResponseStatusException error = assertThrows(
             ResponseStatusException.class,
-            () -> servicio.marcarComoPagado(6L)
+            () -> servicio.marcarComoPagado(6L, 0L)
     );
 
     assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
@@ -167,7 +172,7 @@ void rechazaPagoUnicoEnCompromisoConCuotas() {
 
     ResponseStatusException error = assertThrows(
             ResponseStatusException.class,
-            () -> servicio.marcarComoPagado(6L)
+            () -> servicio.marcarComoPagado(6L, 0L)
     );
 
     assertEquals(HttpStatus.CONFLICT, error.getStatusCode());

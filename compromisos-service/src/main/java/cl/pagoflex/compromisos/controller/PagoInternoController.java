@@ -31,20 +31,23 @@ public class PagoInternoController {
         this.autorizacionInternaService = autorizacionInternaService;
     }
 
-    @PostMapping("/{id}/marcar-pagado")
-    public ResponseEntity<Compromiso> marcarComoPagado(
-            @PathVariable("id") Long id,
-            @RequestHeader(
-                    value = "X-PagoFlex-Internal-Secret",
-                    required = false
-            ) String claveInterna
-    ) {
-        autorizacionInternaService.verificar(claveInterna);
+    
+@PostMapping("/{id}/marcar-pagado")
+public ResponseEntity<Compromiso> marcarComoPagado(
+        @PathVariable("id") Long id,
+        @RequestHeader(
+                value = "X-PagoFlex-Internal-Secret",
+                required = false
+        ) String claveInterna,
+        @RequestHeader("X-PagoFlex-Plan-Version") Long versionPlan
+) {
+    autorizacionInternaService.verificar(claveInterna);
 
-        return ResponseEntity.ok(
-                compromisoService.marcarComoPagado(id)
-        );
-    }
+    return ResponseEntity.ok(
+            compromisoService.marcarComoPagado(id, versionPlan)
+    );
+}
+
 
     @GetMapping("/{id}/cuotas/{numeroCuota}")
     public ResponseEntity<CuotaCompromiso> consultarCuota(
@@ -62,20 +65,28 @@ public class PagoInternoController {
         );
     }
 
-    @PostMapping("/{id}/cuotas/{numeroCuota}/pagos/{idPago}/confirmar")
-    public ResponseEntity<CuotaCompromiso> confirmarPagoCuota(
-            @PathVariable("id") Long id,
-            @PathVariable("numeroCuota") Integer numeroCuota,
-            @PathVariable("idPago") Long idPago,
-            @RequestHeader(
-                    value = "X-PagoFlex-Internal-Secret",
-                    required = false
-            ) String claveInterna
-    ) {
-        autorizacionInternaService.verificar(claveInterna);
+    
+@PostMapping("/{id}/cuotas/{numeroCuota}/pagos/{idPago}/confirmar")
+public ResponseEntity<CuotaCompromiso> confirmarPagoCuota(
+        @PathVariable("id") Long id,
+        @PathVariable("numeroCuota") Integer numeroCuota,
+        @PathVariable("idPago") Long idPago,
+        @RequestHeader(
+                value = "X-PagoFlex-Internal-Secret",
+                required = false
+        ) String claveInterna,
+        @RequestHeader("X-PagoFlex-Plan-Version") Long versionPlan
+) {
+    autorizacionInternaService.verificar(claveInterna);
 
-        return ResponseEntity.ok(
-                compromisoService.pagarCuota(id, numeroCuota, idPago)
-        );
-    }
+    return ResponseEntity.ok(
+            compromisoService.pagarCuota(
+                    id,
+                    numeroCuota,
+                    idPago,
+                    versionPlan
+            )
+    );
+}
+
 }

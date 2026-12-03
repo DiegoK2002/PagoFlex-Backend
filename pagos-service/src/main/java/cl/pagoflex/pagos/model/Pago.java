@@ -39,6 +39,9 @@ public class Pago {
     @Column(name = "estado_sincronizacion", length = 30)
     private String estadoSincronizacion = "PENDIENTE";
 
+    @Column(name = "version_plan")
+    private Long versionPlan;
+
     public Pago() {
     }
 
@@ -121,4 +124,14 @@ public class Pago {
     public void setNumeroCuota(Integer numeroCuota) {
         this.numeroCuota = numeroCuota;
     }
+
+
+    public Long getVersionPlan() {
+        return versionPlan;
+    }
+
+    public void setVersionPlan(Long versionPlan) {
+        this.versionPlan = versionPlan;
+    }
+
 }

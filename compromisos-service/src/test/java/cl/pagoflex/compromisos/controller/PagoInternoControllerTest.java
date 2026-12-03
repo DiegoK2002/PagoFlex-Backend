@@ -1,4 +1,3 @@
-
 package cl.pagoflex.compromisos.controller;
 
 import cl.pagoflex.compromisos.model.Compromiso;
@@ -24,7 +23,7 @@ class PagoInternoControllerTest {
         Compromiso compromiso = new Compromiso();
         compromiso.setEstado("PAGADO");
 
-        when(servicio.marcarComoPagado(32L))
+        when(servicio.marcarComoPagado(32L, 0L))
                 .thenReturn(compromiso);
 
         PagoInternoController controlador =
@@ -32,14 +31,15 @@ class PagoInternoControllerTest {
 
         var respuesta = controlador.marcarComoPagado(
                 32L,
-                "clave-prueba"
+                "clave-prueba",
+                0L
         );
 
         assertEquals(HttpStatus.OK, respuesta.getStatusCode());
         assertSame(compromiso, respuesta.getBody());
 
         verify(seguridad).verificar("clave-prueba");
-        verify(servicio).marcarComoPagado(32L);
+        verify(servicio).marcarComoPagado(32L, 0L);
     }
 
     @Test
@@ -82,7 +82,7 @@ class PagoInternoControllerTest {
         cuota.setEstado("PAGADO");
         cuota.setIdPagoConfirmado(105L);
 
-        when(servicio.pagarCuota(32L, 1, 105L))
+        when(servicio.pagarCuota(32L, 1, 105L, 0L))
                 .thenReturn(cuota);
 
         PagoInternoController controlador =
@@ -92,14 +92,15 @@ class PagoInternoControllerTest {
                 32L,
                 1,
                 105L,
-                "clave-prueba"
+                "clave-prueba",
+                0L
         );
 
         assertEquals(HttpStatus.OK, respuesta.getStatusCode());
         assertSame(cuota, respuesta.getBody());
 
         verify(seguridad).verificar("clave-prueba");
-        verify(servicio).pagarCuota(32L, 1, 105L);
+        verify(servicio).pagarCuota(32L, 1, 105L, 0L);
     }
 
     @Test
@@ -119,7 +120,11 @@ class PagoInternoControllerTest {
                 HttpStatus.UNAUTHORIZED,
                 assertThrows(
                         ResponseStatusException.class,
-                        () -> controlador.marcarComoPagado(32L, null)
+                        () -> controlador.marcarComoPagado(
+                                32L,
+                                null,
+                                0L
+                        )
                 ).getStatusCode()
         );
 
@@ -127,7 +132,11 @@ class PagoInternoControllerTest {
                 HttpStatus.UNAUTHORIZED,
                 assertThrows(
                         ResponseStatusException.class,
-                        () -> controlador.consultarCuota(32L, 1, null)
+                        () -> controlador.consultarCuota(
+                                32L,
+                                1,
+                                null
+                        )
                 ).getStatusCode()
         );
 
@@ -139,7 +148,8 @@ class PagoInternoControllerTest {
                                 32L,
                                 1,
                                 105L,
-                                null
+                                null,
+                                0L
                         )
                 ).getStatusCode()
         );

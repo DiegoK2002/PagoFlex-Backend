@@ -1,8 +1,8 @@
-
 package cl.pagoflex.compromisos.service;
 
 import cl.pagoflex.compromisos.client.EmpresasClient;
 import cl.pagoflex.compromisos.client.UsuariosClient;
+import cl.pagoflex.compromisos.client.PagosInternosClient;
 import cl.pagoflex.compromisos.model.Compromiso;
 import cl.pagoflex.compromisos.model.CuotaCompromiso;
 import cl.pagoflex.compromisos.repository.CompromisoRepository;
@@ -33,6 +33,7 @@ class CompromisoCuotasServiceTest {
     private EmpresasClient empresas;
     private UsuariosClient usuarios;
     private CompromisoService servicio;
+    private PagosInternosClient pagosInternos;
 
     @BeforeEach
     void preparar() {
@@ -40,12 +41,15 @@ class CompromisoCuotasServiceTest {
         cuotas = mock(CuotaCompromisoRepository.class);
         empresas = mock(EmpresasClient.class);
         usuarios = mock(UsuariosClient.class);
+        pagosInternos = mock(PagosInternosClient.class);
 
         servicio = new CompromisoService(
                 compromisos,
                 cuotas,
-                empresas,
-                usuarios
+                empresas,      
+                usuarios,
+                pagosInternos
+
         );
 
         when(usuarios.buscarPorId(3L))
@@ -165,7 +169,7 @@ void permitePagarPrimeraCuotaSinCompletarCompromiso() {
         .thenReturn(1);
 
     
-    CuotaCompromiso resultado = servicio.pagarCuota(21L, 1, 101L);
+    CuotaCompromiso resultado = servicio.pagarCuota(21L, 1, 101L, 0L);
 
 
     assertEquals(1, resultado.getNumeroCuota());
@@ -194,7 +198,7 @@ void impidePagarSegundaCuotaAntesDePrimera() {
     ResponseStatusException error = assertThrows(
             ResponseStatusException.class,
             
-            () -> servicio.pagarCuota(21L, 2, 102L)
+            () -> servicio.pagarCuota(21L, 2, 102L, 0L)
 
     );
 
@@ -232,7 +236,7 @@ void ultimaCuotaCompletaElCompromiso() {
 
     
     
-    CuotaCompromiso resultado = servicio.pagarCuota(21L, 3, 103L);
+    CuotaCompromiso resultado = servicio.pagarCuota(21L, 3, 103L, 0L);
 
 
 
@@ -267,7 +271,7 @@ void rechazaPagoDeCuotaYaPagada() {
 
     ResponseStatusException error = assertThrows(
             ResponseStatusException.class,
-            () -> servicio.pagarCuota(21L, 1, 104L)
+            () -> servicio.pagarCuota(21L, 1, 104L, 0L)
     );
 
     assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
@@ -295,7 +299,7 @@ void rechazaCuotaSiExisteCompromisoAnteriorPendiente() {
 
     ResponseStatusException error = assertThrows(
             ResponseStatusException.class,
-            () -> servicio.pagarCuota(21L, 1, 104L)
+            () -> servicio.pagarCuota(21L, 1, 104L, 0L)
     );
 
     assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
@@ -325,7 +329,7 @@ void repetirPagoConfirmadoNoModificaLaCuota() {
             .thenReturn(Optional.of(cuota));
 
     CuotaCompromiso resultado =
-            servicio.pagarCuota(21L, 3, 105L);
+            servicio.pagarCuota(21L, 3, 105L, 0L);
 
     assertSame(cuota, resultado);
     assertEquals("PAGADO", resultado.getEstado());
@@ -360,7 +364,7 @@ void rechazaUtilizarMismoPagoEnOtraCuota() {
 
     ResponseStatusException error = assertThrows(
             ResponseStatusException.class,
-            () -> servicio.pagarCuota(21L, 2, 105L)
+            () -> servicio.pagarCuota(21L, 2, 105L, 0L)
     );
 
     assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
@@ -371,6 +375,164 @@ void rechazaUtilizarMismoPagoEnOtraCuota() {
 
 
 
+private Compromiso compromisoExistenteParaEdicion() {
+    Compromiso existente = solicitud(3);
+    existente.setIdCompromiso(21L);
+    existente.setActivo(true);
+    existente.setEstado("PENDIENTE");
 
+    when(compromisos.buscarParaEdicion(21L))
+            .thenReturn(Optional.of(existente));
+
+    return existente;
+}
+
+@Test
+void editarSinPagosRecalculaCuotas() {
+    Compromiso existente = compromisoExistenteParaEdicion();
+    existente.setVersionPlan(7L);
+
+    List<CuotaCompromiso> anteriores =
+            GeneradorCuotas.generar(existente);
+
+    when(cuotas.findByIdCompromisoOrderByNumeroCuotaAsc(21L))
+            .thenReturn(anteriores);
+
+    AtomicReference<List<CuotaCompromiso>> nuevas =
+            new AtomicReference<>();
+
+    when(cuotas.saveAll(any())).thenAnswer(invocacion -> {
+        Iterable<CuotaCompromiso> lote =
+                invocacion.getArgument(0);
+
+        List<CuotaCompromiso> lista =
+                StreamSupport.stream(
+                        lote.spliterator(),
+                        false
+                ).toList();
+
+        nuevas.set(lista);
+        return lista;
+    });
+
+    Compromiso resultado =
+            servicio.actualizar(21L, solicitud(5));
+
+    assertEquals(5, resultado.getTotalCuotas());
+    assertNotNull(nuevas.get());
+    assertEquals(5, nuevas.get().size());
+    assertEquals(
+            new BigDecimal("20000.00"),
+            nuevas.get().get(0).getMonto()
+    );
+
+    verify(cuotas).deleteAllInBatch(anteriores);
+    verify(pagosInternos)
+            .existenPagosQueBloqueanEdicion(21L);
+}
+
+@Test
+void cuotaPagadaImpideModificarMonto() {
+    Compromiso existente = compromisoExistenteParaEdicion();
+
+    CuotaCompromiso pagada =
+            GeneradorCuotas.generar(existente).get(0);
+
+    pagada.setEstado("PAGADO");
+    pagada.setIdPagoConfirmado(501L);
+
+    when(cuotas.findByIdCompromisoOrderByNumeroCuotaAsc(21L))
+            .thenReturn(List.of(pagada));
+
+    Compromiso cambios = solicitud(3);
+    cambios.setMonto(new BigDecimal("150000.00"));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.actualizar(21L, cambios)
+    );
+
+    assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+    assertEquals(
+            new BigDecimal("100000.00"),
+            existente.getMonto()
+    );
+
+    verifyNoInteractions(pagosInternos);
+    verify(cuotas, never()).deleteAllInBatch(any());
+    verify(compromisos, never()).save(any());
+}
+
+@Test
+void pagoPendienteImpideRecalcularCuotas() {
+    Compromiso existente = compromisoExistenteParaEdicion();
+
+    when(cuotas.findByIdCompromisoOrderByNumeroCuotaAsc(21L))
+            .thenReturn(GeneradorCuotas.generar(existente));
+
+    when(pagosInternos.existenPagosQueBloqueanEdicion(21L))
+            .thenReturn(true);
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.actualizar(21L, solicitud(6))
+    );
+
+    assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+    assertEquals(3, existente.getTotalCuotas());
+
+    verify(cuotas, never()).deleteAllInBatch(any());
+    verify(compromisos, never()).save(any());
+}
+
+@Test
+void permiteCambiarNombreConCuotaPagada() {
+    
+    Compromiso existente = compromisoExistenteParaEdicion();
+    existente.setVersionPlan(7L);
+
+    Compromiso cambios = solicitud(3);
+
+    cambios.setNombre("  Nombre actualizado  ");
+
+    Compromiso resultado =
+            servicio.actualizar(21L, cambios);
+
+    assertEquals("Nombre actualizado", resultado.getNombre());
+    assertEquals(7L, resultado.getVersionPlan());
+    assertEquals(3, resultado.getTotalCuotas());
+    assertEquals(
+            new BigDecimal("100000.00"),
+            resultado.getMonto()
+    );
+
+    verify(compromisos).save(existente);
+    verifyNoInteractions(pagosInternos);
+    verify(cuotas, never()).deleteAllInBatch(any());
+}
+
+
+
+
+@Test
+void rechazaPagoConVersionAnterior() {
+    Compromiso compromiso = solicitud(3);
+    compromiso.setIdCompromiso(21L);
+    compromiso.setActivo(true);
+    compromiso.setEstado("PENDIENTE");
+    compromiso.setVersionPlan(2L);
+
+    when(compromisos.buscarParaPagoDeCuota(21L))
+            .thenReturn(Optional.of(compromiso));
+
+    ResponseStatusException error = assertThrows(
+            ResponseStatusException.class,
+            () -> servicio.pagarCuota(21L, 1, 701L, 1L)
+    );
+
+    assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+    verifyNoInteractions(cuotas);
+    verify(compromisos, never()).save(any(Compromiso.class));
+}
 
 }

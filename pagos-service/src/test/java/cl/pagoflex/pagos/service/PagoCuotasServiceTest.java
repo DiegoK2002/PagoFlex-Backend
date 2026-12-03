@@ -91,7 +91,7 @@ class PagoCuotasServiceTest {
 
     @Test
     void registraYConfirmaPrimeraCuota() {
-        when(compromisos.confirmarPagoCuota(21L, 1, 301L))
+        when(compromisos.confirmarPagoCuota(21L, 1, 301L, 0L))
                 .thenReturn(new CompromisosClient.CuotaResumen(
                         101L,
                         21L,
@@ -108,12 +108,15 @@ class PagoCuotasServiceTest {
         );
 
         assertEquals(301L, resultado.getIdPago());
+
+assertEquals(0L, resultado.getVersionPlan());
+
         assertEquals(1, resultado.getNumeroCuota());
         assertEquals("CONFIRMADO", resultado.getEstadoSincronizacion());
         assertTrue(resultado.getActivo());
 
-        verify(compromisos).confirmarPagoCuota(21L, 1, 301L);
-        verify(compromisos, never()).marcarComoPagado(anyLong());
+        verify(compromisos).confirmarPagoCuota(21L, 1, 301L, 0L);
+        verify(compromisos, never()).marcarComoPagado(anyLong(), anyLong());
         verify(repositorio, times(2)).save(any(Pago.class));
     }
 
@@ -131,7 +134,7 @@ class PagoCuotasServiceTest {
 
         verify(repositorio, never()).save(any(Pago.class));
         verify(compromisos, never())
-                .confirmarPagoCuota(anyLong(), anyInt(), anyLong());
+                .confirmarPagoCuota(anyLong(), anyInt(), anyLong(), anyLong());
     }
 
     @Test
@@ -155,7 +158,7 @@ class PagoCuotasServiceTest {
 
     @Test
     void rechazaPagoSiCompromisosRechazaLaCuota() {
-        when(compromisos.confirmarPagoCuota(21L, 1, 301L))
+        when(compromisos.confirmarPagoCuota(21L, 1, 301L, 0L))
                 .thenThrow(mock(FeignException.Conflict.class));
 
         ResponseStatusException error = assertThrows(

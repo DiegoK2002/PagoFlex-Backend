@@ -24,18 +24,32 @@ public interface CompromisosClient {
     );
 
     @PostMapping("/internal/compromisos/{id}/marcar-pagado")
-    CompromisoResumen marcarComoPagado(
-            @PathVariable("id") Long id
-    );
+        CompromisoResumen marcarComoPagado(
+                @PathVariable("id") Long id,
+                @RequestHeader("X-PagoFlex-Plan-Version") Long versionPlan
+        );
+
 
     @PostMapping("/internal/compromisos/{id}/cuotas/{numeroCuota}/pagos/{idPago}/confirmar")
-    CuotaResumen confirmarPagoCuota(
-            @PathVariable("id") Long id,
-            @PathVariable("numeroCuota") Integer numeroCuota,
-            @PathVariable("idPago") Long idPago
-    );
+        CuotaResumen confirmarPagoCuota(
+                @PathVariable("id") Long id,
+                @PathVariable("numeroCuota") Integer numeroCuota,
+                @PathVariable("idPago") Long idPago,
+                @RequestHeader("X-PagoFlex-Plan-Version") Long versionPlan
+        );
 
-    record CompromisoResumen(
+
+    
+record CompromisoResumen(
+        Long idCompromiso,
+        Long idUsuario,
+        BigDecimal monto,
+        String estado,
+        Boolean activo,
+        Integer totalCuotas,
+        Long versionPlan
+) {
+    public CompromisoResumen(
             Long idCompromiso,
             Long idUsuario,
             BigDecimal monto,
@@ -43,23 +57,36 @@ public interface CompromisosClient {
             Boolean activo,
             Integer totalCuotas
     ) {
-        public CompromisoResumen(
-                Long idCompromiso,
-                Long idUsuario,
-                BigDecimal monto,
-                String estado,
-                Boolean activo
-        ) {
-            this(
-                    idCompromiso,
-                    idUsuario,
-                    monto,
-                    estado,
-                    activo,
-                    1
-            );
-        }
+        this(
+                idCompromiso,
+                idUsuario,
+                monto,
+                estado,
+                activo,
+                totalCuotas,
+                0L
+        );
     }
+
+    public CompromisoResumen(
+            Long idCompromiso,
+            Long idUsuario,
+            BigDecimal monto,
+            String estado,
+            Boolean activo
+    ) {
+        this(
+                idCompromiso,
+                idUsuario,
+                monto,
+                estado,
+                activo,
+                1,
+                0L
+        );
+    }
+}
+
 
 
         @GetMapping("/internal/compromisos/{id}/cuotas/{numeroCuota}")
