@@ -222,4 +222,29 @@ public ResponseEntity<Compromiso> restaurar(
 
         return ResponseEntity.noContent().build();
     }
+
+
+    @Operation(
+        summary = "Listar cuotas de un usuario",
+        description = "Consulta agrupada de cuotas de compromisos activos."
+    )
+    @GetMapping("/usuario/{idUsuario}/cuotas")
+    public ResponseEntity<List<CuotaCompromiso>> listarCuotasPorUsuario(
+            @PathVariable Long idUsuario,
+            @RequestHeader(value = "Authorization", required = false)
+            String autorizacion
+    ) {
+        var identidad =
+                autorizacionLecturaService.obtenerIdentidad(autorizacion);
+
+        autorizacionLecturaService.exigirPropietarioOAdministrador(
+                identidad,
+                idUsuario
+        );
+
+        return ResponseEntity.ok(
+                compromisoService.listarCuotasPorUsuario(idUsuario)
+        );
+    }
+
 }

@@ -63,4 +63,21 @@ public interface CuotaCompromisoRepository
 
 
 
+
+
+    @Query("""
+            SELECT cuota FROM CuotaCompromiso cuota
+            WHERE EXISTS (
+                SELECT c.idCompromiso FROM Compromiso c
+                WHERE c.idCompromiso = cuota.idCompromiso
+                AND c.idUsuario = :idUsuario
+                AND c.activo = true
+                AND c.totalCuotas > 1
+            )
+            ORDER BY cuota.idCompromiso, cuota.numeroCuota
+            """)
+    List<CuotaCompromiso> listarCuotasPorUsuario(
+            @Param("idUsuario") Long idUsuario
+    );
+
 }

@@ -709,4 +709,20 @@ public CuotaCompromiso consultarCuota(
             ));
 }
 
+
+
+    @Transactional(readOnly = true)
+    public List<CuotaCompromiso> listarCuotasPorUsuario(
+            Long idUsuario
+    ) {
+        if (idUsuario == null || idUsuario <= 0L) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Identificador de usuario invalido"
+            );
+        }
+
+        return cuotaRepository.listarCuotasPorUsuario(idUsuario);
+    }
+
 }
