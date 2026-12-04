@@ -24,7 +24,7 @@ foreach ($modulo in $modulos) {
     if (-not (Test-Path $maven)) { throw "No se encontro Maven Wrapper en $modulo" }
     Push-Location $carpeta
     try {
-        & $maven --batch-mode verify
+        & $maven --batch-mode clean verify
         if ($LASTEXITCODE -ne 0) { throw "FALLARON las pruebas de $modulo (codigo $LASTEXITCODE)" }
     }
     finally { Pop-Location }
