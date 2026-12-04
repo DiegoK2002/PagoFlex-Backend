@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import cl.pagoflex.compromisos.model.Compromiso;
+import cl.pagoflex.compromisos.model.CuotaCompromiso;
 import cl.pagoflex.compromisos.service.AutorizacionAdministradorService;
 import cl.pagoflex.compromisos.service.AutorizacionLecturaService;
 import cl.pagoflex.compromisos.service.CompromisoService;
@@ -111,6 +112,32 @@ public class CompromisoController {
         return ResponseEntity.ok(compromiso);
     }
 
+    @Operation(
+            summary = "Consultar una cuota",
+            description = "Permite consultar una cuota al propietario del compromiso o a un administrador."
+    )
+    
+    @GetMapping("/{id}/cuotas/{numeroCuota}")
+    public ResponseEntity<CuotaCompromiso> consultarCuota(
+            @PathVariable Long id,
+            @PathVariable Integer numeroCuota,
+            @RequestHeader(value = "Authorization", required = false)
+            String autorizacion
+    ) {
+        var identidad = autorizacionLecturaService.obtenerIdentidad(autorizacion);
+
+        Compromiso compromiso = compromisoService.buscarPorId(id);
+
+        autorizacionLecturaService.exigirPropietarioOAdministrador(
+                identidad,
+                compromiso.getIdUsuario()
+        );
+
+        return ResponseEntity.ok(
+                compromisoService.consultarCuota(id, numeroCuota)
+        );
+    }
+
     @Operation(summary = "Consultar compromisos de un usuario",
             description = "Solo el propietario o un administrador puede listar los compromisos de la cuenta indicada.")
     @ApiResponses({
@@ -118,6 +145,7 @@ public class CompromisoController {
         @ApiResponse(responseCode = "401", description = "Autenticación requerida"),
         @ApiResponse(responseCode = "403", description = "Acceso denegado")
     })
+
     @GetMapping("/usuario/{idUsuario}")
     public ResponseEntity<List<Compromiso>> listarPorUsuario(
             @Parameter(description = "Identificador del usuario.") @PathVariable Long idUsuario,

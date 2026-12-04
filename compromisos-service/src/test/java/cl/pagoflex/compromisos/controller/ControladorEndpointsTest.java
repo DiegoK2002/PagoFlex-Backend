@@ -8,6 +8,7 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 import cl.pagoflex.compromisos.service.AutorizacionAdministradorService;
 import cl.pagoflex.compromisos.service.AutorizacionLecturaService;
@@ -38,8 +39,10 @@ class ControladorEndpointsTest {
         assertTrue(mockingDetails(mockService).getInvocations().size() >= encontrados);
     }
     private Object argumentoDePrueba(Class<?> tipo) {
+        
         if (tipo == String.class) return "Basic YTpi";
         if (tipo == Long.class || tipo == long.class) return 7L;
+        if (tipo == Integer.class || tipo == int.class) return 1;
         if (tipo.getName().equals("org.springframework.web.multipart.MultipartFile"))
             return mock(org.springframework.web.multipart.MultipartFile.class);
         try {
